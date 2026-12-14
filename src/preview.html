@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Codex 仪表盘 · 本机预览</title>
+<style>
+  *{box-sizing:border-box}
+  html{--paper:#f6f7f7;--ink:#202322;--sub:#6b716e;--panel:white;--edge:#dadeda;--wash:#edf0ee;--a:#09785b}
+  html[data-theme=dark]{--paper:#171819;--ink:#efefef;--sub:#a6aaa7;--panel:#232526;--edge:#3c403f;--wash:#303333;--a:#70daba}
+  body{margin:0;color:var(--ink);background:var(--paper);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+  header,nav,button,.ComposerLayoutFooter-preview,.tools,.action{display:flex;align-items:center;gap:10px}
+  header,.ComposerLayoutFooter-preview{justify-content:space-between}
+  header{padding:17px 24px;font-weight:600;font-size:13px}
+  nav{gap:5px}
+  button{padding:6px 10px;border:1px solid var(--edge);border-radius:9px;color:var(--ink);background:var(--panel);font:inherit;font-size:12px;cursor:pointer}
+  button:hover{background:var(--wash)}
+  main{max-width:min(730px,94vw);margin:max(200px,calc(50vh - 112px)) auto 0;text-align:center}
+  main.narrow{width:320px}
+  h1{font-size:25px;letter-spacing:-.6px;font-weight:600;margin:0 0 23px}
+  .ComposerLayoutRoot-preview{position:relative;background:var(--panel);border-radius:24px;border:1px solid var(--edge);box-shadow:0 4px 15px #00000006,0 1px 3px #00000005;display:flex;flex-direction:column;padding:12px 12px 10px}
+  .ProseMirror{text-align:left;outline:0;min-height:50px;padding:5px 6px 12px;font-size:15px;max-height:120px;overflow:auto}
+  .ProseMirror:empty:before{content:'有问题，尽管问';color:var(--sub)}
+  .tools{color:var(--sub);gap:15px;font-size:13px;white-space:nowrap}
+  .action{width:32px;height:32px;border-radius:50%;justify-content:center;background:var(--ink);color:var(--panel)}
+  p{color:var(--sub);font-size:12px;margin:18px 0}
+  svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  [data-composer-trailing-controls]{order:3}
+  .lead{padding:0 6px;color:var(--ink)}
+  #status{display:inline-block;color:var(--a);font-weight:500;margin-right:7px}
+  @media(max-width:500px){header{padding:12px}h1{font-size:21px}.tools{gap:9px}}
+</style>
+<header>Codex · 本机预览<nav><button id="width">窄屏</button><button id="theme">深色</button></nav></header>
+<main>
+  <h1>Codex × AGY</h1>
+  <div data-message-author-role="assistant"><div class="turn-action-controls" data-preview-thread="preview" data-preview-turn="preview-turn"></div></div>
+  <div class="ComposerLayoutRoot-preview" data-preview-id="preview">
+    <div class="ProseMirror" contenteditable="true" role="textbox" aria-label="仅预览，不会发送"></div>
+    <div class="ComposerLayoutFooter-preview">
+      <div class="tools lead" data-composer-leading-controls><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg></div>
+      <div class="tools" data-composer-trailing-controls><span data-selected-reasoning-effort>Codex ⌄</span>
+        <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
+        <span class="action"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></span>
+      </div>
+    </div>
+  </div>
+  <p><span id="status"></span>悬停查看速度、缓存、额度和上下文</p>
+</main>
+<script>
+  const accessKey = location.hash.slice(1);
+  history.replaceState(null, '', '/');
+  async function request(path, method = 'GET') {
+    if (!accessKey) throw Error('Locked');
+    const response = await fetch(path,{method,redirect:'error',headers:{Authorization:'Bearer ' + accessKey}});
+    if (!response.ok) throw Error('Locked');
+    return response.json();
+  }
+  window.__quotaPreview = async refresh => {
+    const {cdp} = await request(refresh ? '/api/refresh' : '/api/metrics', refresh ? 'POST' : 'GET');
+    document.getElementById('status').textContent = cdp.mounted ? '已嵌入 ChatGPT' : '输入框预览';
+    return request('/api/preview');
+  };
+  document.getElementById('theme').onclick = e => {
+    const html = document.documentElement;
+    const dark = html.dataset.theme !== 'dark';
+    html.dataset.theme = dark ? 'dark' : 'light';
+    e.target.textContent = dark ? '浅色' : '深色';
+  };
+  document.getElementById('width').onclick = e => {
+    e.target.textContent = document.querySelector('main').classList.toggle('narrow') ? '宽屏' : '窄屏';
+  };
+</script>
+<script>/*WIDGET*/;
+async function syncPreview() {
+  try {
+    const value = await window.__quotaPreview(window.__codexQuota.status().refresh);
+    window.__codexQuota.update(value);
+    setTimeout(syncPreview, 2000);
+  } catch {
+    window.__codexQuota?.dispose();
+    document.querySelector('main p').textContent = '预览已锁定或服务不可用。请运行「获取仪表盘预览链接.command」生成新的临时链接。';
+  }
+}
+syncPreview();</script>
+</html>

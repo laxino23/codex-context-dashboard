@@ -1,0 +1,286 @@
+export function quickTools({repoMenu,markup,commands,css,conversationId,identity}) {
+  const host=document.createElement('div');
+  host.dataset.codexQuick='';
+  const root=host.attachShadow({mode:'open'});
+  const by=id=>root.getElementById(id);
+  const add=(parent,tag,text='',cls='')=>{
+    const el=document.createElement(tag);
+    if (text) el.textContent=text;
+    if (cls) el.className=cls;
+    parent.append(el);
+    return el;
+  };
+  add(root,'style',css);
+  const icons={
+    branch:'<path d="M6 3v12m0 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6zm12-6a3 3 0 1 0 0-6 3 3 0 1 0 0 6zm0 0c0 7-8 5-9 9"/>',
+    github:'<path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.21.68-.48v-1.87c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.6 9.6 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.86v2.76c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/>',
+    star:'<path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"/>',
+    down:'<path d="m7 10 5 5 5-5"/>',left:'<path d="m15 5-7 7 7 7"/>',
+  };
+  const icon=(el,id)=>markup(add(el,'span'),'<svg viewBox="0 0 24 24">'+icons[id]+'</svg>');
+  const tint=(el,name)=>el.style.setProperty('--tone','var(--'+name+')');
+  const nav=add(root,'nav');
+  function pill(id,name,glyph,tone,title) {
+    const btn=add(nav,'button');
+    btn.id=id;
+    btn.title=title;
+    btn.setAttribute('aria-label',title);
+    btn.type='button';
+    tint(btn,tone);
+    add(btn,'em');
+    icon(btn,glyph);
+    add(btn,'b',name);
+    return btn;
+  }
+  const git=pill('git','GIT','branch','muted','生成本地 Git 提示词');
+  add(nav,'i');
+  const gh=pill('github','GH','github','muted','生成 GitHub 提示词');
+  const btw=pill('btw','BTW','branch','sky','临时侧聊 · 不带主聊历史');
+  add(nav,'i');
+  const prompts=pill('prompts','PROMPTS','star','gold','快捷指令');
+  icon(prompts,'down');
+  const branch=add(git,'span','检测中','name'),repoLabel=add(gh,'span','检测中','name');
+  const panel=(id,cls='panel')=>{
+    const el=add(root,'section','',cls);
+    el.id=id;
+    el.popover='manual';
+    return el;
+  };
+  const menu=panel('menu'),sub=panel('sub'),tip=panel('tip',''),side=panel('side','');
+  tip.setAttribute('role','status');
+  const opened=el=>el.matches(':popover-open');
+  const hide=el=>{if(opened(el))el.hidePopover();};
+  const show=el=>{if(!opened(el))el.showPopover();};
+  let current,thread,repo,available,scope,session,activeGroup,timer,confirmUntil=0;
+  function position(el,anchor,fly=false) {
+    const r=anchor.getBoundingClientRect();
+    el.style.maxHeight=Math.max(100,(fly ? r.bottom : Math.max(r.top,innerHeight-r.bottom))-16)+'px';
+    const w=el.offsetWidth,h=el.offsetHeight;
+    let left=fly ? r.left-w-6 : el.id==='repository' ? r.left : r.right-w;
+    if (fly && left<8) left=r.right+w+6<innerWidth ? r.right+6 : r.right-w;
+    const y=fly ? r.bottom-h : r.top>=h+8 ? r.top-h-5 : r.bottom+5;
+    el.style.left=Math.max(8,Math.min(left,innerWidth-w-8))+'px';
+    el.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
+  }
+  function notify(text) {
+    clearTimeout(timer);
+    tip.textContent=text;
+    show(tip);
+    position(tip,prompts);
+    timer=setTimeout(()=>hide(tip),3000);
+  }
+  let confirmDraft;
+  function closeMenu(){
+    confirmDraft=undefined;
+    repositories.close();
+    hide(sub); hide(menu);
+    prompts.setAttribute('aria-expanded','false');
+    activeGroup=null;
+    confirmUntil=0;
+  }
+  function closeSide(){
+    hide(side);
+    btw.setAttribute('aria-expanded','false');
+    session=null;
+    log.replaceChildren();
+    input.value='';
+  }
+  const heading=add(side,'header');
+  add(heading,'em');
+  add(heading,'span','BTW · 临时侧聊');
+  const exit=add(heading,'button','×');
+  exit.title='关闭并清空侧聊';
+  exit.onclick=closeSide;
+  const log=add(side,'div');
+  log.id='log';
+  log.setAttribute('role','log');
+  const input=add(side,'textarea');
+  input.maxLength=4000;
+  input.placeholder='问一个独立的问题…';
+  const footer=add(side,'footer');
+  const note=add(footer,'small','只读 · 关闭即清空');
+  const send=add(footer,'button','发送');
+  const isPreview=()=>!!current?.box.dataset.previewId;
+  function openSide() {
+    closeMenu();
+    if (opened(side)) { input.focus(); return; }
+    if (!thread || (!isPreview() && !available)) return notify('未识别本地目录，请先打开项目对话');
+    session={id:crypto.randomUUID(),seq:0};
+    add(log,'small','同项目目录 · 不带主聊历史 · 不进聊天列表');
+    add(log,'div','可以在这里单独提问。发送后由本机 Codex 处理，使用账号额度。追问携带最近 6 轮侧聊。');
+    input.disabled=isPreview();
+    send.disabled=isPreview();
+    note.textContent=isPreview()?'仅预览，不会发送':'只读 · 关闭即清空';
+    send.textContent='发送';
+    btw.setAttribute('aria-expanded','true');
+    show(side);
+    input.focus();
+  }
+  btw.onclick=openSide;
+  function submit(event) {
+    if (!event.isTrusted || !session || isPreview() || conversationId(current)!==thread) return;
+    if (session.pending) { closeSide(); return; }
+    const question=input.value.trim();
+    if (!question) return;
+    add(log,'div',question,'me');
+    session.seq++;
+    session.sent=false;session.started=Date.now();
+    session.question=question;
+    session.pending=add(log,'div','正在回答…');
+    log.scrollTop=log.scrollHeight;
+    input.value='';
+    input.disabled=true;
+    send.textContent='停止并清空';
+  }
+  send.onclick=submit;
+  input.onkeydown=e=>{
+    e.stopPropagation();
+    if(e.key==='Escape') closeSide();
+    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){ e.preventDefault();submit(e); }
+  };
+  function accept(reply) {
+    if (!session?.pending || reply?.id!==session.id || reply.seq!==session.seq || reply.pending) return;
+    session.pending.textContent=reply.answer || '未能完成问答，请检查项目目录和 Codex 登录状态。';
+    if (!reply.answer) input.value=session.question;
+    delete session.pending;
+    delete session.question;
+    log.scrollTop=log.scrollHeight;
+    input.disabled=false;
+    send.textContent='发送';
+    if (root.activeElement===send || !document.activeElement || document.activeElement===host) input.focus();
+  }
+  function stage(text,mode) {
+    const editor=current.editor;
+    if (!editor.isConnected || conversationId(current)!==thread || !editor.isContentEditable)
+      return notify('输入框已变化，请重新选择指令');
+    const selection=window.getSelection();
+    const range=document.createRange();
+    const hasText=!!editor.textContent.trim();
+    if (mode==='clear' && editor.querySelector('img,[contenteditable=false],[data-attachment]')) return notify('含附件或引用，请手动清空');
+    editor.focus();
+    range.selectNodeContents(editor);
+    if (mode!=='clear') range.collapse(mode==='prefix');
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const ok=mode==='clear' ? document.execCommand('delete') :
+      document.execCommand('insertText',false,(hasText && mode!=='prefix' ? '\n\n':'')+text);
+    if (!ok) { if (selection.rangeCount) selection.collapseToEnd(); notify('无法编辑，请检查输入框'); }
+  }
+  function handle([tag,,,text,mode],btn) {
+    if (conversationId(current)!==thread) {closeMenu();return;}
+    if (tag==='CLEAR' && (Date.now()>confirmUntil || current.editor.textContent!==confirmDraft)) {
+      confirmDraft=current.editor.textContent;
+      confirmUntil=Date.now()+3000;
+      btn.querySelector('span').textContent='再点一次确认清空';
+      return;
+    }
+    closeMenu();
+    if (tag==='BTW') return openSide();
+    if (tag==='COPY') {
+      const rows=document.querySelectorAll('[data-local-conversation-final-assistant=true] .turn-action-controls');
+      const last=[...rows].findLast(el=>el.clientWidth && identity(el).thread===thread);
+      const copy=last?.querySelector('button[aria-label="复制"],button[aria-label="Copy"]');
+      if (copy) copy.click(); else notify('未找到本对话的复制按钮');
+      return;
+    }
+    if (tag==='CLEAR') return stage('','clear');
+    if (['HANDOFF','CLEAN'].includes(tag) && !thread) return notify('请先打开需要交接的对话');
+    stage(text,mode);
+  }
+  function item(parent,entry,tone,detail) {
+    const [tag,label,desc]=entry;
+    const btn=add(parent,'button','','item');
+    tint(btn,tone);
+    btn.title=desc;
+    add(btn,'b',tag);
+    const span=add(btn,'span',label);
+    if (detail) add(span,'small',desc);
+    btn.onclick=()=>handle(entry,btn);
+    return btn;
+  }
+  function expand(btn,[title,tone,items]){
+    if (activeGroup===btn && opened(sub)) return;
+    activeGroup?.classList.remove('selected');
+    activeGroup=btn;
+    btn.classList.add('selected');
+    confirmUntil=0;
+    sub.replaceChildren();
+    tint(sub,tone);
+    const head=add(sub,'header');
+    add(head,'em');add(head,'span',title);add(head,'b',items.length+' 项');
+    for (const entry of items) item(sub,entry,tone,true);
+    show(sub);
+    position(sub,menu,true);
+  }
+  prompts.onclick=()=>{
+    if (opened(menu)) return closeMenu();
+    repositories.close();hide(tip);
+    const data=commands(thread,repo);
+    menu.replaceChildren();
+    add(menu,'header','快捷指令').style.color='var(--gold)';
+    data.pinned.forEach((entry,i)=>{
+      item(menu,entry,['gold','green','sky'][i],false).onmouseenter=()=>{
+        hide(sub);activeGroup?.classList.remove('selected');activeGroup=null;
+      };
+    });
+    add(menu,'hr');
+    for (const group of data.groups) {
+      const [title,tone,items]=group;
+      const btn=add(menu,'button','','group');
+      tint(btn,tone);icon(btn,'left');add(btn,'em');add(btn,'span',title);add(btn,'b',String(items.length));
+      btn.onmouseenter=()=>expand(btn,group);
+      btn.onclick=()=>{expand(btn,group);sub.querySelector('button').focus();};
+    }
+    prompts.setAttribute('aria-expanded','true');
+    show(menu);
+    position(menu,prompts);
+  };
+  const repositories=repoMenu({git,gh,branch,repoLabel,icon,add,panel,show,hide,opened,tint,position,notify,closeMenu,stage,commands,
+    getScope:()=>scope,getThread:()=>conversationId(current)===thread?thread:null});
+  const events=new AbortController();
+  document.addEventListener('pointerdown',e=>{
+    if (!e.composedPath().includes(host)) closeMenu();
+  },{capture:true,signal:events.signal});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && (opened(menu)||repositories.isOpen())){e.preventDefault();e.stopPropagation();closeMenu();prompts.focus();}
+  },{capture:true,signal:events.signal});
+  window.addEventListener('resize',closeMenu,{signal:events.signal});
+  function mount(found,theme,data) {
+    const id=conversationId(found);
+    if (!found || thread!==id || current?.box!==found.box) {
+      closeMenu();closeSide();hide(tip);
+      host.remove();
+    }
+    current=found;thread=id;
+    if (!found) return;
+    if (host.nextElementSibling!==found.box) found.box.before(host);
+    if (host.dataset.theme!==theme) host.dataset.theme=theme;
+    const local=data?.thread===thread?data:null;
+    if (scope!==local?.scope) {
+      if (session || repositories.isOpen()) {
+        closeMenu();closeSide();notify('项目连接已变化，请重新打开');
+      }
+      scope=local?.scope;
+    }
+    available=local?.available;
+    const next=isPreview()?{git:false}:local?.repository;
+    repo=next;
+    repositories.update(repo,local?.notice);
+    accept(local?.reply);
+    if (session?.pending && !local?.available) accept({id:session.id,seq:session.seq,error:true});
+    if (opened(menu)) {position(menu,prompts);if(opened(sub))position(sub,menu,true);}
+    if (!session) return null;
+    const payload={id:session.id,seq:session.seq,scope};
+    if (session.pending && !session.sent) {
+      payload.question=session.question;
+      session.sent=true;
+    }
+    if (session.pending && Date.now()-session.started>190000) accept({...payload,error:true});
+    return payload;
+  }
+  function takeAction() {
+    const action=repositories.take();
+    return action && action.scope===scope ? action : null;
+  }
+  return {mount,takeAction,dispose(){clearTimeout(timer);events.abort();closeMenu();closeSide();host.remove();}};
+}

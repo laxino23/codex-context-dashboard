@@ -1,0 +1,45 @@
+# AGY dashboard for ChatGPT Desktop
+
+This local macOS companion integrates the [AGY v1.0.33 inline dashboard](https://github.com/wycocoyu/agy-context-dashboard/tree/v1.0.33) with Codex. The unmodified upstream modules and MIT notice live in vendor/agy-1.0.33. The adapter in src/pulse-bundle.js checks every upstream patch point at build time. No application files are patched.
+
+## Local checkout
+
+This repository tracks the source snapshot. The running LaunchAgent and launcher scripts use the installed copy at `~/.gemini/antigravity/scratch/codex-context-dashboard`. Editing the checkout does not update that installation.
+
+The third-party modules and their licenses are excluded from Git. On this Mac, restore them in a fresh checkout from the matching installed version before running tests. The legacy adapter tests also require the older AGY modules.
+
+```sh
+test ! -e vendor && cp -R "$HOME/.gemini/antigravity/scratch/codex-context-dashboard/vendor" ./vendor
+shasum -a 256 -c vendor.sha256
+```
+
+## Using the dashboard
+
+The login service checks for an ordinary ChatGPT launch when disconnected. Two consecutive 12-second checks with one matching desktop process trigger a read-only preflight. If the port is absent, ChatGPT AGY offers a restart once per app launch. Cancelling leaves all sessions running. Clicking the Dock launcher can request the choice again. The app checks the process and connection again after confirmation. The service does not automatically quit ChatGPT or open it after the user has closed it.
+
+The dashboard checks the active composer row and its inner bar. Three consecutive missing-bar checks on the same visible row trigger a local strip rebuild, rate-limited to once every 30 seconds. The usage dialog is left intact. Connection and mount transitions are logged separately.
+
+- Use the pinned ChatGPT AGY launcher in ~/Applications. A cold launch starts the original ChatGPT with local debugging enabled and the per-user LaunchAgent attaches the dashboard. A connected instance is reused. Starting the original app from Finder, login restoration, or a deep link can omit the flags. In that case the launcher offers a normal restart with cancellation selected by default. It never force quits the app.
+- Run `scripts/launch-codex-dashboard.command --check` to distinguish a running service from an attached dashboard without changing the session. The standalone command without flags requests a normal restart directly.
+- The signed launcher contains a copy of the script. Build into an empty directory with `bash scripts/dock/build.sh /absolute/output/directory` when updating it. Use `swift scripts/dock/pin.swift --verify` to check the Dock entry. To restore the original pin use `swift scripts/dock/pin.swift --restore` and refresh the Dock. The backup holds only the replaced tile.
+- The connection check requires a loopback-only listener belonging to the expected app. The local debugging port gives other local processes control over the desktop app. Keep the port on loopback and only use this with trusted local software.
+- Hover over the rate, token and cache, quota, or context chip. The context card contains display settings. The compact control only stages /compact in an empty, idle composer. Review and send it yourself.
+- Completed assistant turns have reports above their action buttons. Hover for detail. No report is created for a user message, a cancelled turn, or a reply without a matching completed turn ID.
+
+## Quick controls
+
+The left chips show local Git changes and the configured GitHub remote. Missing integrations insert a prompt. The branch menu copies the active branch name, refreshes local data, switches a clean checkout, or creates a branch. Never force-switch, auto-stash, fetch or push. Repositories with custom local conversion filters require a manual check. Counts refresh every ten seconds. The Git count includes untracked files and counts a staged file with further edits once. The GitHub count compares files in HEAD and the locally cached upstream commit. Its menu shows commit divergence.
+
+BTW opens a temporary read-only panel. Only pressing Send or Enter in that panel runs the bundled Codex CLI with --ephemeral and the matched local working directory. It uses the signed-in account and consumes quota. The CLI receives only the new question and up to six earlier questions and answers from this panel, subject to a size limit. It can read project files. Closing, changing threads or directories, or disconnecting cancels the active question and clears the service context. Pending actions are bound to the original project connection. No question is submitted from the HTTP preview.
+
+PROMPTS stages handoff and clean-start instructions for review. After you send the handoff prompt, Codex must confirm that the same-title successor in the same project has actually taken over before archiving the source. The dashboard never archives a conversation itself.
+
+## Metrics
+
+The bundled Codex app-server provides account limits every minute and on refresh. The dashboard uses the local unarchived Codex session logs to update numerical metrics approximately once per second. Usage totals count locally recorded requests from all accounts by date (UTC+8). The dashboard does not infer an account from a model name. Archived sessions and other devices are excluded. Metrics exclude message text. Use scripts/preview-link.command for a private 15-minute local link. Generating a new link revokes the previous one. The preview shows numerical metrics and the latest completed report with sample Git controls. It excludes repository details, preferences, and side questions and answers.
+
+Speed is an estimate from local token and time records. Completed turn rate divides output including reasoning by elapsed time after first token, which also includes tool waits. The context chart uses the most recent request's cached input, new input, output, and available space. Codex does not supply AGY's category breakdown. The dashboard only shows reported 5-hour and weekly quota windows.
+
+## Verification
+
+Use Node 22 or newer. Run `node --test test/*.test.js test/*.test.cjs`. The public loopback endpoint /api/status reports only the version and attachment state. The metrics, preview and refresh endpoints require a short-lived bearer token. The old single-chip renderer and the older AGY compatibility files are dormant and retained for rollback.

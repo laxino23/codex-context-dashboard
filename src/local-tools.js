@@ -1,0 +1,86 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createInterface } from 'node:readline';
+
+const cli = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex';
+const env = { HOME:process.env.HOME, PATH:'/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin', LANG:'en_US.UTF-8' };
+
+export function activeDirectory(monitor,thread) {
+  if (!thread) return null;
+  for (const [file,{parsed}] of monitor.cache) {
+    if (parsed.threadId !== thread || !file.endsWith('-'+thread+'.jsonl')) continue;
+    const cwd = parsed.cwd;
+    if (typeof cwd !== 'string' || !path.isAbsolute(cwd) || cwd === '/') return null;
+    try {
+      const canonical = fs.realpathSync(cwd);
+      return canonical !== '/' && fs.statSync(canonical).isDirectory() ? canonical : null;
+    } catch { return null; }
+  }
+  return null;
+}
+
+// Keep side questions off the HTTP server and out of process arguments and session logs.
+export function askSide(cwd,history,question,signal,launch=spawn) {
+  return new Promise((resolve,reject)=>{
+    const args=['exec','--ephemeral','--skip-git-repo-check','--sandbox','read-only',
+      '--ignore-user-config','--disable','apps','--disable','plugins','--disable','hooks',
+      '-c','approval_policy="never"','-c','web_search="disabled"','--json','-'];
+    const child=launch(cli,args,{cwd,env,signal,timeout:180000,stdio:['pipe','pipe','ignore']});
+    let answer='',bytes=0,done=false;
+    const lines=createInterface({input:child.stdout});
+    child.stdout.on('data',chunk=>{ if ((bytes+=chunk.length)>4_000_000) child.kill(); });
+    lines.on('line',line=>{
+      try {
+        const event=JSON.parse(line);
+        if (event.type==='item.completed' && event.item?.type==='agent_message' && typeof event.item.text==='string')
+          answer=event.item.text.slice(0,24000);
+        if (event.type==='turn.completed') done=true;
+      } catch { /* Non-JSON diagnostics never reach the panel. */ }
+    });
+    child.on('error',reject);
+    child.on('close',code=>code===0 && done && answer ? resolve(answer) : reject(Error('Side chat unavailable')));
+    child.stdin.on('error',()=>{});
+    child.stdin.end(['这是独立的临时项目问答。只读，禁止修改文件、访问外部服务或创建任务。请简洁回答最新问题。',
+      'Earlier questions and answers in this temporary panel (JSON):',JSON.stringify(history),'Latest question:',question].join('\n'));
+  });
+}
+
+export class SideSession {
+  constructor(ask=askSide) { this.ask=ask; this.retired=new Set(); }
+  close() {
+    if (this.active) {
+      this.retired.add(this.active.id);
+      if (this.retired.size>128) this.retired.delete(this.retired.values().next().value);
+    }
+    this.active?.controller?.abort();
+    this.active=null;
+  }
+  poll(thread,cwd,request) {
+    if (!cwd || !thread || !/^[0-9a-f-]{36}$/i.test(request?.id || '')) { this.close(); return null; }
+    const {id,seq,question}=request;
+    if (this.retired.has(id)) return null;
+    if (this.active?.id===id && (this.active.thread!==thread || this.active.cwd!==cwd)) {
+      this.close();
+      return null;
+    }
+    if (this.active?.id!==id) {
+      this.close();
+      this.active={thread,cwd,id,seq:0,history:[]};
+    }
+    const state=this.active;
+    if (!state.controller && Number.isSafeInteger(seq) && seq>state.seq &&
+        typeof question==='string' && question.trim() && question.length<=4000) {
+      state.seq=seq;
+      const controller=state.controller=new AbortController();
+      state.reply={id,seq,pending:true};
+      this.ask(cwd,state.history,question,controller.signal).then(answer=>{
+        if (this.active!==state) return;
+        state.history.push({question,answer});
+        while (state.history.length>6 || (state.history.length>1 && JSON.stringify(state.history).length>32000)) state.history.shift();
+        state.reply={id,seq,answer};
+      }).catch(()=>{state.reply={id,seq,error:true};}).finally(()=>{state.controller=null;});
+    }
+    return state.reply || null;
+  }
+}
