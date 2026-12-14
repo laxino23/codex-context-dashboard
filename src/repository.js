@@ -91,34 +91,35 @@ export function repository(cwd) {
   } catch { return null; }
 }
 
-export function switchBranch(cwd,action) {
+export function switchBranch(cwd,action,language='zh-CN') {
+  const tr=(zh,en)=>language==='en'?en:zh;
   const repo=repository(cwd);
-  if (!repo?.git || repo.key!==action.key || repo.branch!==action.from) return '仓库状态已变化，请刷新';
-  if (repo.dirty===null) return '无法安全检查工作区，请手动处理分支';
+  if (!repo?.git || repo.key!==action.key || repo.branch!==action.from) return tr('仓库状态已变化，请刷新','Repository changed. Refresh and try again.');
+  if (repo.dirty===null) return tr('无法安全检查工作区，请手动处理分支','Cannot safely inspect this checkout. Manage branches manually.');
   const target=action.target;
-  if (typeof target!=='string'||!target||target.length>255||/^[\-@]|[\p{C}]/u.test(target)) return '分支名无效';
+  if (typeof target!=='string'||!target||target.length>255||/^[\-@]|[\p{C}]/u.test(target)) return tr('分支名无效','Invalid branch name');
   const selected=repo.branches.find(x=>x.ref===target);
   if (action.kind==='switch') {
-    if (!selected || selected.busy) return '分支不存在或已被其他工作树使用';
-    if (repo.dirty!==0) return '请先处理未提交改动，再切换分支';
-  } else if (action.kind!=='create' || selected) return '请使用未占用的分支名';
+    if (!selected || selected.busy) return tr('分支不存在或已被其他工作树使用','Branch missing or in use by another worktree');
+    if (repo.dirty!==0) return tr('请先处理未提交改动，再切换分支','Commit or resolve local changes before switching branches.');
+  } else if (action.kind!=='create' || selected) return tr('请使用未占用的分支名','Choose an unused branch name.');
   try {
-    if (git(cwd,'check-ref-format','--branch',target)!==target) return '分支名无效';
+    if (git(cwd,'check-ref-format','--branch',target)!==target) return tr('分支名无效','Invalid branch name');
     git(cwd,'switch','--no-guess','--no-overwrite-ignore',action.kind==='create'?'-c':'--',target);
-    return '已切换到 '+target;
-  } catch { return '操作未完成，请检查分支名和工作区状态'; }
+    return tr('已切换到 ','Switched to ')+target;
+  } catch { return tr('操作未完成，请检查分支名和工作区状态','Check the branch name and working tree.'); }
 }
 
 export function repositoryLookup() {
   let previous,expires=0,value;
-  return (cwd,action)=>{
+  return (cwd,action,language)=>{
     if (!cwd) return {repository:null};
-    const notice=action && action.kind!=='refresh' ? switchBranch(cwd,action) : null;
+    const notice=action && action.kind!=='refresh' ? switchBranch(cwd,action,language) : null;
     if (action || previous!==cwd || Date.now()>=expires) {
       previous=cwd;
       value=repository(cwd);
       expires=Date.now()+10000;
     }
-    return {repository:value,notice:action?.kind==='refresh'?'已刷新本地状态':notice};
+    return {repository:value,notice:action?.kind==='refresh'?(language==='en'?'Local status refreshed':'已刷新本地状态'):notice};
   };
 }

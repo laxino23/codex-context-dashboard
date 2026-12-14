@@ -1,3 +1,4 @@
+import { resolveLanguage, localizeMetrics } from './locale.js';
 import { readFileSync } from 'node:fs';
 import { quickTools } from './quick-tools.js';
 import { repoMenu } from './repo-menu.js';
@@ -43,14 +44,26 @@ export function buildPulseBundle(version, prefs) {
   // A Codex command is staged only. Do not ship AGY's send-button fallback.
   hook(/      let inserted=false;[\s\S]*?(?=    }finally\{compactDispatching=false;)/, '      return;\n');
   hook(/    text\('speed-times',[^\n]+\n    attribute\(\$\('speed-meta'\)[^\n]+/, `
-    text('speed-times',speed?.latestDurationSeconds ? '本轮耗时 ' + seconds(speed.latestDurationSeconds) : '—');
-    attribute($('speed-meta'),'title','最近完成轮次耗时 · 会话正文输出 / 思考输出');
-    attribute($('speed-hero'),'title','按本地 Token 记录估算，包含工具等待时间');
-    attribute($('session-speed-cell'),'title','已完成轮次输出 ÷ 扣除首字等待后的时长，包含工具等待');
-    attribute($('speed-basis-tag'),'title','含思考输出和工具等待时间');
-    attribute($('context-compact-btn'),'title','输入框为空且会话空闲时填入 /compact，由你确认发送');
+    text('speed-times',speed?.latestDurationSeconds ? (language.language.startsWith('zh')?'本轮耗时 ':'This turn: ') + seconds(speed.latestDurationSeconds) : '—');
+    attribute($('speed-meta'),'title',(language.language.startsWith('zh')?'最近完成轮次耗时 · 会话正文输出 / 思考输出':'Last completed turn · Response / reasoning tokens'));
+    attribute($('speed-hero'),'title',(language.language.startsWith('zh')?'按本地 Token 记录估算，包含工具等待时间':'Estimated from local token logs, including tool waits'));
+    attribute($('session-speed-cell'),'title',(language.language.startsWith('zh')?'已完成轮次输出 ÷ 扣除首字等待后的时长，包含工具等待':'Output divided by time after the first token, including tool waits'));
+    attribute($('speed-basis-tag'),'title',(language.language.startsWith('zh')?'含思考输出和工具等待时间':'Includes reasoning tokens and tool waits'));
+    attribute($('context-compact-btn'),'title',(language.language.startsWith('zh')?'输入框为空且会话空闲时填入 /compact，由你确认发送':'Insert /compact in an empty, idle chat. Review before sending.'));
   `);
-  const language = replace(upstream('i18n'),'本机 {host} · 全部流经统计','本机 {host} · 所有账号的未归档会话');
-  const factories = '{repoMenu:' + repoMenu + ',quickTools:' + quickTools + ',commands:' + commands + ',quickCss:' + JSON.stringify(quickCss) + ',i18n:' + language + ',theme:' + upstream('theme') + ',usage:' + upstream('usage-ui') + ',install:' + ui + '}';
+  let language = replace(upstream('i18n'),'本机 {host} · 全部流经统计','本机 {host} · 所有账号的未归档会话');
+  language = replace(language,"quotaResetExact:'Exact time'","quotaResetExact:'Time'");
+  language = replace(language,"quotaResetExactTz:'Exact + zone'","quotaResetExactTz:'Time + zone'");
+  language = replace(language,'Local {host} · all local','Local {host} · Unarchived chats across accounts');
+  language = replace(language,'const options=languages.map(({code,name})=>{',`
+    const surface=window.__agPulseSurface;
+    const selectedCode=()=>surface.followsHost()?'auto':language;
+    const options=[{code:'auto',name:'Auto'},...languages].map(({code,name})=>{`);
+  language = replace(language,'close();void choose(code);','close();void surface.chooseLanguage(code,choose);');
+  language = replace(language,'caption.textContent=languages.find(item=>item.code===language).name;',`
+    options[0].item.firstElementChild.textContent=language.startsWith('zh')?'跟随 ChatGPT':'Follow ChatGPT';
+    caption.textContent=(surface.followsHost()?'Auto · ':'')+languages.find(item=>item.code===language).name;`);
+  language = replace(language,/item\.dataset\.language===language/g,'item.dataset.language===selectedCode()');
+  const factories = '{resolveLanguage:' + resolveLanguage + ',localizeMetrics:' + localizeMetrics + ',repoMenu:' + repoMenu + ',quickTools:' + quickTools + ',commands:' + commands + ',quickCss:' + JSON.stringify(quickCss) + ',i18n:' + language + ',theme:' + upstream('theme') + ',usage:' + upstream('usage-ui') + ',install:' + ui + '}';
   return '(' + installDesktop + ')(' + JSON.stringify(version) + ',' + factories + ',' + setMarkup + ',' + JSON.stringify(prefs).replaceAll('<','\\u003c') + ')';
 }

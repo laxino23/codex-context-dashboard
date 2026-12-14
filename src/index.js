@@ -12,7 +12,7 @@ import { repositoryLookup } from './repository.js';
 import { activeDirectory, SideSession } from './local-tools.js';
 const readRepo=repositoryLookup();
 const side=new SideSession();
-const version = '1.1.6';
+const version = '1.2.0';
 const args = process.argv.slice(2);
 const portArg = (key, fallback) => args.includes(key) ? Number(args[args.indexOf(key) + 1]) : fallback;
 const store = new QuotaStore();
@@ -46,7 +46,7 @@ const onRpc = (_type, status) => {
   const {scope}=workspace;
   const action=status.action?.thread===status.thread && status.action.scope===scope ? status.action : null;
   const request=status.side?.scope===scope ? status.side : null;
-  const local={thread:status.thread,available:!!cwd,scope,...readRepo(cwd,action),reply:side.poll(status.thread,cwd,request)};
+  const local={thread:status.thread,available:!!cwd,scope,...readRepo(cwd,action,status.language),reply:side.poll(status.thread,cwd,request)};
   return {...metrics,local};
 };
 const previewOnly = args.includes('--preview-only');
@@ -57,7 +57,7 @@ const cdp = previewOnly ? null : new CdpClient({
 });
 const server = args.includes('--no-preview') ? null : new PreviewServer({
   port: portArg('--preview-port', 43188),
-  getBundleCode: () => buildPulseBundle(version, {language:'zh-CN',revision:1,turnFooter:true,liveSessions:false,languageGuideDismissed:true}),
+  getBundleCode: () => buildPulseBundle(version, {language:'auto',revision:1,turnFooter:true,liveSessions:false,languageGuideDismissed:true}),
   onRead: () => { void store.get(); },
   getState: () => ({
     version, snapshot: store.snapshot(),

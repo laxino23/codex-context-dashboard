@@ -19,7 +19,7 @@
   h1{font-size:25px;letter-spacing:-.6px;font-weight:600;margin:0 0 23px}
   .ComposerLayoutRoot-preview{position:relative;background:var(--panel);border-radius:24px;border:1px solid var(--edge);box-shadow:0 4px 15px #00000006,0 1px 3px #00000005;display:flex;flex-direction:column;padding:12px 12px 10px}
   .ProseMirror{text-align:left;outline:0;min-height:50px;padding:5px 6px 12px;font-size:15px;max-height:120px;overflow:auto}
-  .ProseMirror:empty:before{content:'有问题，尽管问';color:var(--sub)}
+  .ProseMirror:empty:before{content:attr(data-placeholder);color:var(--sub)}
   .tools{color:var(--sub);gap:15px;font-size:13px;white-space:nowrap}
   .action{width:32px;height:32px;border-radius:50%;justify-content:center;background:var(--ink);color:var(--panel)}
   p{color:var(--sub);font-size:12px;margin:18px 0}
@@ -31,7 +31,7 @@
 </style>
 <header>Codex · 本机预览<nav><button id="width">窄屏</button><button id="theme">深色</button></nav></header>
 <main>
-  <h1>Codex × AGY</h1>
+  <h1>Codex Dashboard</h1>
   <div data-message-author-role="assistant"><div class="turn-action-controls" data-preview-thread="preview" data-preview-turn="preview-turn"></div></div>
   <div class="ComposerLayoutRoot-preview" data-preview-id="preview">
     <div class="ProseMirror" contenteditable="true" role="textbox" aria-label="仅预览，不会发送"></div>
@@ -46,6 +46,23 @@
   <p><span id="status"></span>悬停查看速度、缓存、额度和上下文</p>
 </main>
 <script>
+  document.documentElement.lang=navigator.language || 'en';
+  let chinese = /^zh/i.test(document.documentElement.lang);
+  let mounted=false;
+  function labels() {
+    const tr=(zh,en)=>chinese?zh:en;
+    const editor=document.querySelector('.ProseMirror');
+    editor.dataset.placeholder=tr('有问题，尽管问','Work with Codex');
+    editor.setAttribute('aria-label',tr('仅预览，不会发送','Preview only. Sending is disabled.'));
+    document.title=tr('Codex 仪表盘 · 本机预览','Codex Dashboard · Local preview');
+    document.querySelector('header').firstChild.nodeValue=tr('Codex · 本机预览','Codex · Local preview');
+    document.getElementById('theme').textContent=document.documentElement.dataset.theme==='dark'?tr('浅色','Light'):tr('深色','Dark');
+    document.getElementById('width').textContent=document.querySelector('main').classList.contains('narrow')?tr('宽屏','Wide'):tr('窄屏','Narrow');
+    const status=document.getElementById('status');
+    status.textContent=mounted?tr('已嵌入 ChatGPT','Mounted in ChatGPT'):tr('输入框预览','Composer preview');
+    status.nextSibling.nodeValue=tr('悬停查看速度、缓存、额度和上下文','Hover to view speed, cache, quota and context');
+  }
+  labels();
   const accessKey = location.hash.slice(1);
   history.replaceState(null, '', '/');
   async function request(path, method = 'GET') {
@@ -56,28 +73,32 @@
   }
   window.__quotaPreview = async refresh => {
     const {cdp} = await request(refresh ? '/api/refresh' : '/api/metrics', refresh ? 'POST' : 'GET');
-    document.getElementById('status').textContent = cdp.mounted ? '已嵌入 ChatGPT' : '输入框预览';
+    mounted=cdp.mounted;
+    labels();
     return request('/api/preview');
   };
   document.getElementById('theme').onclick = e => {
     const html = document.documentElement;
     const dark = html.dataset.theme !== 'dark';
     html.dataset.theme = dark ? 'dark' : 'light';
-    e.target.textContent = dark ? '浅色' : '深色';
+    labels();
   };
   document.getElementById('width').onclick = e => {
-    e.target.textContent = document.querySelector('main').classList.toggle('narrow') ? '宽屏' : '窄屏';
+    document.querySelector('main').classList.toggle('narrow');
+    labels();
   };
 </script>
 <script>/*WIDGET*/;
 async function syncPreview() {
   try {
-    const value = await window.__quotaPreview(window.__codexQuota.status().refresh);
+    const state = window.__codexQuota.status();
+    chinese = state.language==='zh-CN';
+    const value = await window.__quotaPreview(state.refresh);
     window.__codexQuota.update(value);
     setTimeout(syncPreview, 2000);
   } catch {
     window.__codexQuota?.dispose();
-    document.querySelector('main p').textContent = '预览已锁定或服务不可用。请运行「获取仪表盘预览链接.command」生成新的临时链接。';
+    document.querySelector('main p').textContent = !chinese ? 'Preview locked or unavailable. Generate a new temporary preview link.' : '预览已锁定或服务不可用。请运行「获取仪表盘预览链接.command」生成新的临时链接。';
   }
 }
 syncPreview();</script>

@@ -7,7 +7,7 @@ import path from 'node:path';
 const DEFAULT_PREFS_PATH = path.join(os.homedir(), '.codex', 'codex-dashboard-prefs.json');
 
 const DEFAULTS = {
-  language: 'zh-CN',
+  language: 'auto',
   languageGuideDismissed: true,
   usageGuideDismissed: true,
   quotaDisplay: 'both',
@@ -55,7 +55,7 @@ function clean(patch) {
     if (booleans.has(key)) {
       if (typeof value === 'boolean') values[key] = value;
     } else if (key === 'language') {
-      if (typeof value === 'string' && schema.isLanguage(value)) values.language = value;
+      if (typeof value === 'string' && (value === 'auto' || schema.isLanguage(value))) values.language = value;
     } else if (key === 'barColors') {
       if (value && typeof value === 'object' && !Array.isArray(value)) values[key] = schema.normalizeBarColors(value);
     } else {

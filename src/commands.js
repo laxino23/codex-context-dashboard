@@ -1,4 +1,51 @@
-export function commands(thread, repo) {
+export function commands(thread, repo, language = 'zh-CN') {
+  if (language === 'en') {
+    const transfer = clean => [
+      clean ? 'Start fresh with just the agreed plan, constraints and remaining work. Omit abandoned approaches.' :
+        'Prepare a handoff covering the goal, completed work, decisions, constraints, changed files, verification, pitfalls, open questions and next steps.',
+      'Exclude secrets and unrelated private information.',
+      'Use the Codex App tools to verify the current source thread ID ' + thread + ', title and project. Stop if they do not match or cannot be verified.',
+      'Use create_thread to create an empty local thread with the same title in the same project. If there is no project, keep it projectless and include relevant absolute paths. Do not fork. Send the handoff as the first message. Ask the successor to acknowledge, plan and begin the next step. Avoid simultaneous edits.',
+      'Return the new link. Use read_thread to verify different IDs, the same title and the same project. Correct only the new title if necessary. Use wait_threads and read_thread to confirm the successor has acknowledged and started work.',
+      clean ? 'Keep the original thread open.' :
+        'Only after all checks pass, use set_thread_archived on source ' + thread + ' only. Never delete a thread. Creation alone is insufficient. On failure, timeout or uncertainty, keep the source open and report why.',
+    ].join('\n');
+    const git='Check the project root, Git status, staging area and diffs. Exclude secrets, dependencies, build output and unrelated changes. ';
+    return {
+      git:git+(repo?.git ? '' : 'If needed, update .gitignore, initialize main and make the first local commit. ')+
+        'Commit only relevant changes and report the summary and hash. Do not push.',
+      github:git+(repo?.github ?
+        'Check the GitHub repository and branch, prepare commits, confirm the scope, then push and verify.' :
+        'First confirm the GitHub owner, repository name and visibility. Initialize Git if necessary, update README and .gitignore, prepare commits, create or link the repository, then push and verify.')+
+        ' Never overwrite an existing remote or force-push.',
+      pinned:[
+        ['HANDOFF','Hand off','Archive only after verified takeover',transfer(false)],
+        ['CLEAN','Start fresh','Transfer the final plan and keep the original',transfer(true)],
+        ['BTW','Side chat','Ask a separate question in this project'],
+      ],
+      groups:[
+        ['Planning','gold',[
+          ['PLAN','Plan first','Outline changes, risks and checks','List the changes, risks and acceptance criteria. Wait for my approval before editing any files.'],
+          ['GRILL','Clarify the brief','Resolve ambiguity before planning','Ask one multiple-choice question at a time to clarify requirements, boundaries and trade-offs before proposing a plan.'],
+          ['GOAL','Finish the goal','Work through all acceptance checks','Work toward the following goal until all acceptance criteria are met and verified. Report any blockers or permissions you need.\n','prefix'],
+        ]],
+        ['Quality checks','green',[
+          ['VERIFY','Verify the work','Run tests and check for regressions','Verify the recent changes. Run relevant commands, tests and builds. Check requirements and regressions, show evidence and identify anything unverified.'],
+          ['REVIEW','Review critically','Prioritize specific findings','Review the changes or proposal for defects, missing edge cases, security and performance risks, and unnecessary complexity. List findings by severity with locations and fixes.'],
+          ['SYNC','Update project log','Record progress and next steps','Follow project conventions to update progress, verification and outstanding tasks. If the project uses plog, run plog check first, then update the section log and stamp.'],
+        ]],
+        ['Troubleshooting','orange',[
+          ['DEBUG','Find the cause','Reproduce and inspect logs first','Pause edits. Reproduce the issue minimally, inspect actual errors, logs and runtime state, then identify the root cause before proposing a fix.'],
+          ['ROLLBACK','Plan a rollback','Review scope before reverting','List the files and changes from this turn. Assess how to revert only those changes safely. Wait for my confirmation before restoring anything.'],
+        ]],
+        ['Quick actions','sky',[
+          ['COPY','Copy last reply','Copy the latest complete answer'],
+          ['CLEAR','Clear draft','Click again to confirm'],
+          ['RETRY','Try another way','Use a simpler approach','Try a simpler, more direct approach and focus on solving the core problem.'],
+        ]],
+      ],
+    };
+  }
   const transfer = clean => [
     clean ? '请去噪开新执行，只提取最终方案、约束和待办，去掉试错过程。' :
       '请执行 Handoff。整理目标、已完成工作、关键决策与约束、文件路径和改动、验证结果、踩坑点、未决事项与下一步。不要传递密钥或无关隐私。',

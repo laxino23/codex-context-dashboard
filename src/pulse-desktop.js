@@ -53,6 +53,8 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     :host([data-codex-theme=dark]) :is(.card,.turn-popover,.comp-drilldown-popover,.language-guide,.waterline-tip){--codex-panel:#201f1d}
     .composition-seg-cached{background:#28cca2;fill:#28cca2}.composition-seg-fresh{background:#8a8af2;fill:#8a8af2}
     .composition-seg-generated{background:#ee9140;fill:#ee9140}
+    .quota-reset-row{flex-wrap:wrap;row-gap:4px}
+    :host([lang=en]) .quota-reset-row .composition-toggle-btn{padding-inline:4px;font-size:10px}
     #cache-hit,.trend-line{--pulse-emphasis:var(--pulse-accent)}
     .bar #cache-hit{color:var(--pulse-accent)!important}
     [data-setting-key="barPlacement"],[data-setting-key="quotaMount"],[data-setting-key="liveSessions"],
@@ -149,18 +151,36 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
   }
   const surface = { setMarkup, findComposers, conversationId, fit, reports, nativeReserve:()=>0, usageHostLabel:'Codex',
     conversationState: found => ({id:conversationId(found),status:conversationId(found)?'active':'new'}) };
-  let snapshot, refresh = false, prefs = initialPrefs, changes = {};
+  let choice = initialPrefs.language || 'auto';
+  const resolve = () => factories.resolveLanguage(choice, document.documentElement.lang, navigator.language);
+  let snapshot, refresh = false, prefs = {...initialPrefs, language:resolve()}, changes = {};
+  surface.followsHost = () => choice === 'auto';
+  surface.chooseLanguage = (code, choose) => {
+    choice = code;
+    return choose(resolve());
+  };
   const host = {
     getMetrics: async (input={}) => {
       if (input.quotaRefresh || input.force) refresh = true;
       const same = input.conversationId && input.conversationId === snapshot?.speed?.conversationId;
       const {local,...metrics}=snapshot || {};
-      return { ...metrics, enabled:true, connection:'live', theme:theme(), preferences:prefs, speed:same ? snapshot.speed : null };
+      return factories.localizeMetrics({...metrics, enabled:true, connection:'live', theme:theme(),
+        preferences:prefs, speed:same ? snapshot.speed : null}, prefs.language);
     },
     getPreferences: async () => prefs,
     setPreferences: async patch => {
+      if (patch.language && patch.language !== resolve()) {
+        choice = patch.language;
+        patch = {...patch, language:resolve()};
+      }
       prefs = { ...prefs, ...patch, revision:prefs.revision + 1 };
       Object.assign(changes,patch);
+      if (patch.language) {
+        // The upstream picker accepts concrete languages only. Persist the actual choice.
+        changes.language = choice;
+        quick.syncLanguage();
+        surface.metricsReady?.();
+      }
       return prefs;
     },
     // Leave command submission to the user and never replace an existing draft.
@@ -177,13 +197,19 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     if (e.source === window && e.origin === location.origin && e.data?.type === 'mcp-notification' &&
       ['account/rateLimits/updated','turn/completed'].includes(e.data.method)) refresh = true;
   };
-  const quick=factories.quickTools({repoMenu:factories.repoMenu,markup:setMarkup,commands:factories.commands,css:factories.quickCss,conversationId,identity});
+  const quick=factories.quickTools({repoMenu:factories.repoMenu,markup:setMarkup,commands:factories.commands,css:factories.quickCss,conversationId,identity,getLanguage:()=>prefs.language});
   let missingRow, misses=0, retryAfter=0;
   function stripReady(row) {
     const strip=row?.querySelector(':scope > [data-ag-pulse-bar]');
     return !!strip?.shadowRoot?.querySelector('.bar');
   }
   function status() {
+    const language = resolve();
+    if (surface.followsHost() && language !== prefs.language) {
+      prefs = {...prefs, language, revision:prefs.revision + 1};
+      window.__agPulseOnPreferences?.(prefs);
+      surface.metricsReady?.();
+    }
     const found = findComposers()[0];
     const row=found?.row;
     if (missingRow!==row) { missingRow=row; misses=0; }
@@ -195,7 +221,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
       surface.repairStrip?.(row);
     }
     const side=quick.mount(found,theme(),snapshot?.local);
-    const result = { action:quick.takeAction(), side, version, mounted:stripReady(row), thread:conversationId(found), refresh, changes };
+    const result = { language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), side, version, mounted:stripReady(row), thread:conversationId(found), refresh, changes };
     refresh = false;
     changes = {};
     return result;

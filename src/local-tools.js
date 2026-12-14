@@ -21,7 +21,7 @@ export function activeDirectory(monitor,thread) {
 }
 
 // Keep side questions off the HTTP server and out of process arguments and session logs.
-export function askSide(cwd,history,question,signal,launch=spawn) {
+export function askSide(cwd,history,question,signal,launch=spawn,language='zh-CN') {
   return new Promise((resolve,reject)=>{
     const args=['exec','--ephemeral','--skip-git-repo-check','--sandbox','read-only',
       '--ignore-user-config','--disable','apps','--disable','plugins','--disable','hooks',
@@ -41,8 +41,12 @@ export function askSide(cwd,history,question,signal,launch=spawn) {
     child.on('error',reject);
     child.on('close',code=>code===0 && done && answer ? resolve(answer) : reject(Error('Side chat unavailable')));
     child.stdin.on('error',()=>{});
-    child.stdin.end(['这是独立的临时项目问答。只读，禁止修改文件、访问外部服务或创建任务。请简洁回答最新问题。',
-      'Earlier questions and answers in this temporary panel (JSON):',JSON.stringify(history),'Latest question:',question].join('\n'));
+    const english=language==='en';
+    child.stdin.end([english ?
+      'This is a temporary, read-only project chat. Do not change files, access external services or create tasks. Answer the latest question concisely in English.' :
+      '这是独立的临时项目问答。只读，禁止修改文件、访问外部服务或创建任务。请简洁回答最新问题。',
+      english ? 'Earlier questions and answers in this temporary panel (JSON):' : '本次临时侧聊的问答记录 (JSON)：',
+      JSON.stringify(history),english ? 'Latest question:' : '最新问题：',question].join('\n'));
   });
 }
 
@@ -74,7 +78,7 @@ export class SideSession {
       state.seq=seq;
       const controller=state.controller=new AbortController();
       state.reply={id,seq,pending:true};
-      this.ask(cwd,state.history,question,controller.signal).then(answer=>{
+      this.ask(cwd,state.history,question,controller.signal,undefined,request.language==='en'?'en':'zh-CN').then(answer=>{
         if (this.active!==state) return;
         state.history.push({question,answer});
         while (state.history.length>6 || (state.history.length>1 && JSON.stringify(state.history).length>32000)) state.history.shift();

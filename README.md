@@ -1,6 +1,12 @@
-# AGY dashboard for ChatGPT Desktop
+# Codex Dashboard for ChatGPT Desktop
 
 This local macOS companion integrates the [AGY v1.0.33 inline dashboard](https://github.com/wycocoyu/agy-context-dashboard/tree/v1.0.33) with Codex. The unmodified upstream modules and MIT notice live in vendor/agy-1.0.33. The adapter in src/pulse-bundle.js checks every upstream patch point at build time. No application files are patched.
+
+## Language
+
+Open the context chip in the composer, then use the language menu at the bottom of the card. Select **English**, **简体中文**, or **Follow ChatGPT**. New installations follow the host language. The companion uses the page language, falling back to the browser locale. Chinese locales select Simplified Chinese and other locales select English. Existing manual choices are preserved. The standalone preview follows the browser and does not change the desktop preference.
+
+The setting applies to dashboard cards, turn reports, Git and GitHub actions, prompt templates (including Handoff and Clean), and new BTW questions. Existing drafts and messages stay intact. Other dashboard translations remain available. The companion tools use Simplified Chinese for Chinese selections and English for the rest. In automatic mode the Dock launcher uses the macOS language because it runs outside ChatGPT.
 
 ## Local checkout
 

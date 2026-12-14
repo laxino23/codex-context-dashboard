@@ -5,6 +5,20 @@ let helper = Bundle.main.url(forResource: "launch-codex-dashboard", withExtensio
 let options = Array(CommandLine.arguments.dropFirst())
 let reminderKey = "lastRestartOffer"
 
+private let useChinese: Bool = {
+    let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/codex-dashboard-prefs.json")
+    if let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
+       info.isRegularFile == true, info.isSymbolicLink == false, (info.fileSize ?? 0) <= 16384,
+       let data = try? Data(contentsOf: file),
+       let values = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+       let language = values["language"] as? String, language != "auto" {
+        return language.hasPrefix("zh")
+    }
+    return Locale.preferredLanguages.first?.hasPrefix("zh") == true
+}()
+
+func localized(_ zh: String, _ en: String) -> String { useChinese ? zh : en }
+
 func desktopApp() -> NSRunningApplication? {
     let matches = NSRunningApplication.runningApplications(withBundleIdentifier: "com.openai.codex")
         .filter { $0.bundleURL?.standardizedFileURL == target.standardizedFileURL && !$0.isTerminated }
@@ -75,30 +89,30 @@ final class Launcher: NSObject, NSApplicationDelegate {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.launch(afterQuit: afterQuit) }
                     return
                 }
-                self.showError(code == 75 ? "ChatGPT 仍在运行，请稍后再试。" : message)
+                self.showError(code == 75 ? localized("ChatGPT 仍在运行，请稍后再试。", "ChatGPT is still running. Try again later.") : message)
             }
         }
     }
     func showError(_ detail: String) {
         let alert = NSAlert()
-        alert.messageText = "暂时无法连接 AGY 仪表盘"
+        alert.messageText = localized("暂时无法连接 AGY 仪表盘", "Unable to connect to Codex Dashboard")
         alert.informativeText = detail
-        alert.addButton(withTitle: "知道了")
+        alert.addButton(withTitle: localized("知道了", "OK"))
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()
         NSApp.terminate(nil)
     }
     func confirm(_ candidate: NSRunningApplication? = nil) {
         guard let app = candidate ?? desktopApp() else {
-            showError("无法唯一确认正在运行的 ChatGPT。请手动退出后重新点启动器。")
+            showError(localized("无法唯一确认正在运行的 ChatGPT。请手动退出后重新点启动器。", "Could not identify a single running ChatGPT window. Quit ChatGPT manually and try the launcher again."))
             return
         }
         if let key = identity(app) { UserDefaults.standard.set(key, forKey: reminderKey) }
         let alert = NSAlert()
-        alert.messageText = "重启 ChatGPT 并启用仪表盘？"
-        alert.informativeText = "这次启动没有启用仪表盘。重启可能中断正在运行的任务，请先保存草稿。选择暂不重启后，本次运行不再提醒。稍后可点 Dock 的 ChatGPT AGY。"
-        alert.addButton(withTitle: "暂不重启")
-        alert.addButton(withTitle: "重启并启用")
+        alert.messageText = localized("重启 ChatGPT 并启用仪表盘？", "Restart ChatGPT and enable the dashboard?")
+        alert.informativeText = localized("这次启动没有启用仪表盘。重启可能中断正在运行的任务，请先保存草稿。选择暂不重启后，本次运行不再提醒。稍后可点 Dock 的 ChatGPT AGY。", "ChatGPT started without the dashboard. Restarting may interrupt active tasks. Save drafts first. If you choose Not now, you will only be asked again if you click ChatGPT AGY in the Dock or relaunch ChatGPT.")
+        alert.addButton(withTitle: localized("暂不重启", "Not now"))
+        alert.addButton(withTitle: localized("重启并启用", "Restart and enable"))
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertSecondButtonReturn else {
             if candidate == nil { app.activate(options: []) }
@@ -115,14 +129,14 @@ final class Launcher: NSObject, NSApplicationDelegate {
             return
         }
         guard app.terminate() else {
-            showError("ChatGPT 未退出。请手动退出后再点启动器。")
+            showError(localized("ChatGPT 未退出。请手动退出后再点启动器。", "ChatGPT did not quit. Quit manually and try the launcher again."))
             return
         }
         waitForExit(app, until: Date().addingTimeInterval(30))
     }
     func waitForExit(_ app: NSRunningApplication, until end: Date) {
         if app.isTerminated { launch(afterQuit: true); return }
-        if Date() >= end { showError("等待退出超时，未强制关闭 ChatGPT。"); return }
+        if Date() >= end { showError(localized("等待退出超时，未强制关闭 ChatGPT。", "The request timed out. ChatGPT was left running.")); return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.waitForExit(app, until: end) }
     }
 }
