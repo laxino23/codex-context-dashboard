@@ -131,7 +131,7 @@ export function buildUsageOverview(sessions, statsStore) {
     let daySum = 0;
     for (const [mName, stats] of modelMap.entries()) {
       allModels.add(mName);
-      modelsObj[mName] = stats;
+      Object.defineProperty(modelsObj,mName,{value:stats,enumerable:true});
       daySum += stats.total;
     }
     days.push({ date, models: modelsObj });
@@ -169,6 +169,7 @@ export class AgyMetricsAdapter {
     const convId = input.conversationId || dom?.threadId || null;
 
     const sessions = this.monitor.scan(convId);
+    this.sessions = sessions;
 
 
     let globalRateLimits = null;

@@ -163,7 +163,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     getMetrics: async (input={}) => {
       if (input.quotaRefresh || input.force) refresh = true;
       const same = input.conversationId && input.conversationId === snapshot?.speed?.conversationId;
-      const {local,...metrics}=snapshot || {};
+      const {local,insights,...metrics}=snapshot || {};
       return factories.localizeMetrics({...metrics, enabled:true, connection:'live', theme:theme(),
         preferences:prefs, speed:same ? snapshot.speed : null}, prefs.language);
     },
@@ -197,7 +197,8 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     if (e.source === window && e.origin === location.origin && e.data?.type === 'mcp-notification' &&
       ['account/rateLimits/updated','turn/completed'].includes(e.data.method)) refresh = true;
   };
-  const quick=factories.quickTools({repoMenu:factories.repoMenu,markup:setMarkup,commands:factories.commands,css:factories.quickCss,conversationId,identity,getLanguage:()=>prefs.language});
+  const quick=factories.quickTools({insightsPanel:factories.insightsPanel, prefs,
+    save:host.setPreferences, version, repoMenu:factories.repoMenu,markup:setMarkup,commands:factories.commands,css:factories.quickCss,conversationId,identity,getLanguage:()=>prefs.language});
   let missingRow, misses=0, retryAfter=0;
   function stripReady(row) {
     const strip=row?.querySelector(':scope > [data-ag-pulse-bar]');
@@ -221,7 +222,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
       surface.repairStrip?.(row);
     }
     const side=quick.mount(found,theme(),snapshot?.local);
-    const result = { language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), side, version, mounted:stripReady(row), thread:conversationId(found), refresh, changes };
+    const result = { insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), side, version, mounted:stripReady(row), thread:conversationId(found), refresh, changes };
     refresh = false;
     changes = {};
     return result;
@@ -248,6 +249,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
   window.__codexQuota = { status, update(value) {
     const initial = !snapshot || snapshot.speed?.conversationId !== value.speed?.conversationId;
     snapshot = value;
+    if (value.insights) quick.receive(value.insights);
     if (initial) surface.metricsReady?.();
   }, dispose };
   window.addEventListener('message',event);

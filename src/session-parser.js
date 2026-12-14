@@ -226,6 +226,7 @@ export function parseSessionFile(filePath, fileStat = {}) {
     completedTurns: [],
     requestCount: 0,
     modelDays: {},
+    requestRows: [],
     currentRequests: 0,
   };
 
@@ -266,7 +267,7 @@ export function parseSessionFile(filePath, fileStat = {}) {
         state.activeTurnModel = payload.effort ? `${payload.model} (${payload.effort})` : payload.model;
       }
       const nextModel = payload.model || state.model;
-      const nextEffort = payload.effort || state.effort;
+      const nextEffort = payload.effort || (state.model === nextModel ? state.effort : null);
       if (state.model && nextModel && nextModel !== state.model) {
         state.modelSwitchCount += 1;
       }
@@ -298,7 +299,9 @@ export function parseSessionFile(filePath, fileStat = {}) {
       state.requestCount += 1;
       if (!wrongTurn && state.isGenerating) state.currentRequests += 1;
       const u = payload.usage;
-      if (u && typeof u === 'object' && state.model) {
+      if (u && typeof u === 'object' && state.model && tsMs > 0 &&
+          [u.input_tokens,u.output_tokens,u.cached_input_tokens,u.total_tokens].every(v => v == null || (Number.isSafeInteger(v) && v >= 0)) &&
+          (u.input_tokens != null || u.output_tokens != null || u.total_tokens != null)) {
         const mKey = state.effort ? `${state.model} (${state.effort})` : state.model;
         if (!state.perModel[mKey]) {
           state.perModel[mKey] = { model: mKey, totalTokens: 0, inputTokens: 0, cachedTokens: 0, outputTokens: 0, requests: 0 };
@@ -310,7 +313,11 @@ export function parseSessionFile(filePath, fileStat = {}) {
         item.inputTokens += u.input_tokens || 0;
         item.cachedTokens += u.cached_input_tokens || 0;
         item.outputTokens += u.output_tokens || 0;
-        item.totalTokens += u.total_tokens ?? (u.input_tokens + u.output_tokens);
+        const total = u.total_tokens ?? ((u.input_tokens ?? 0) + (u.output_tokens ?? 0));
+        item.totalTokens += total;
+        // Only the model, timestamp and numeric usage belong in request rows.
+        state.requestRows.push({at:tsMs,model:mKey,input:u.input_tokens ?? null,
+          cached:u.cached_input_tokens ?? null,output:u.output_tokens ?? null,total});
         item.requests++;
         entry.requests += 1;
         entry.inputTokens += Number(u.input_tokens ?? 0);
@@ -578,6 +585,7 @@ function finalizeSessionMetrics(state) {
     modelSwitchCount: state.modelSwitchCount,
     perModel: state.perModel,
     modelDays: state.modelDays,
+    requestRows: state.requestRows,
     speedSamples: state.speedSamples,
     ttftSamples: state.ttftSamples,
     totalDurationMs: state.totalDurationMs,
@@ -620,6 +628,10 @@ export class SessionMonitor {
     // the active file between index sweeps, including threads outside the last 100.
     const desktop = thread !== undefined;
     if (desktop && (!this.files || Date.now() - this.indexTime > 30000 || this.thread !== thread)) {
+      try {
+        fs.accessSync(this.sessionsDir,fs.constants.R_OK | fs.constants.X_OK);
+        this.readable = fs.statSync(this.sessionsDir).isDirectory();
+      } catch { this.readable = false; }
       this.files = collectJsonlFiles(this.sessionsDir, Infinity);
       this.indexTime = Date.now();
       this.thread = thread;
@@ -667,6 +679,7 @@ export class SessionMonitor {
       }
     }
 
+    this.skippedFiles = files.length - sessions.length;
     sessions.sort((a, b) => (b.mtimeMs || b.lastEventTs) - (a.mtimeMs || a.lastEventTs));
     return sessions;
   }

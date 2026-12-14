@@ -1,4 +1,4 @@
-export function quickTools({repoMenu,markup,commands,css,conversationId,identity,getLanguage=()=>'zh-CN'}) {
+export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,commands,css,conversationId,identity,getLanguage=()=>'zh-CN'}) {
   const tr=(zh,en)=>getLanguage().startsWith('zh')?zh:en;
   const promptsFor=(thread,repo)=>commands(thread,repo,tr('zh-CN','en'));
   const host=document.createElement('div');
@@ -17,6 +17,7 @@ export function quickTools({repoMenu,markup,commands,css,conversationId,identity
     branch:'<path d="M6 3v12m0 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6zm12-6a3 3 0 1 0 0-6 3 3 0 1 0 0 6zm0 0c0 7-8 5-9 9"/>',
     github:'<path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.21.68-.48v-1.87c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.6 9.6 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.86v2.76c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/>',
     star:'<path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"/>',
+    bars:'<path d="M4 20V10m8 10V4m8 16v-6" stroke-width="3.5"/>',
     down:'<path d="m7 10 5 5 5-5"/>',left:'<path d="m15 5-7 7 7 7"/>',
   };
   const icon=(el,id)=>markup(add(el,'span'),'<svg viewBox="0 0 24 24">'+icons[id]+'</svg>');
@@ -37,6 +38,7 @@ export function quickTools({repoMenu,markup,commands,css,conversationId,identity
   const git=pill('git','GIT','branch','muted',tr('生成本地 Git 提示词','Draft a local Git prompt'));
   add(nav,'i');
   const gh=pill('github','GH','github','muted',tr('生成 GitHub 提示词','Draft a GitHub prompt'));
+  const usage=pill('usage','','bars','green','');
   const btw=pill('btw','BTW','branch','sky',tr('临时侧聊 · 不带主聊历史','Temporary side chat without main chat history'));
   add(nav,'i');
   const prompts=pill('prompts','PROMPTS','star','gold',tr('快捷指令','Quick prompts'));
@@ -248,6 +250,7 @@ export function quickTools({repoMenu,markup,commands,css,conversationId,identity
   };
   const repositories=repoMenu({git,gh,branch,repoLabel,icon,add,panel,show,hide,opened,tint,position,notify,closeMenu,stage,tr,commands:promptsFor,
     getScope:()=>scope,getThread:()=>conversationId(current)===thread?thread:null});
+  const dashboard=insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu});
   const events=new AbortController();
   document.addEventListener('pointerdown',e=>{
     if (!e.composedPath().includes(host)) closeMenu();
@@ -260,6 +263,7 @@ export function quickTools({repoMenu,markup,commands,css,conversationId,identity
     const language=tr('zh-CN','en');
     if (host.lang===language) return;
     host.lang=language;
+    dashboard.localize();
     closeMenu();hide(tip);
     menu.replaceChildren();sub.replaceChildren();
     btw.title=tr('临时侧聊 · 不带主聊历史','Temporary side chat without main chat history');
@@ -272,11 +276,13 @@ export function quickTools({repoMenu,markup,commands,css,conversationId,identity
     const id=conversationId(found);
     if (!found || thread!==id || current?.box!==found.box) {
       closeMenu();closeSide();hide(tip);
+      dashboard.close();
       host.remove();
     }
     current=found;thread=id;
     if (!found) return;
     syncLanguage();
+    usage.hidden=isPreview();
     if (host.nextElementSibling!==found.box) found.box.before(host);
     if (host.dataset.theme!==theme) host.dataset.theme=theme;
     const local=data?.thread===thread?data:null;
@@ -307,5 +313,5 @@ export function quickTools({repoMenu,markup,commands,css,conversationId,identity
     const action=repositories.take();
     return action && action.scope===scope ? action : null;
   }
-  return {mount,syncLanguage,takeAction,dispose(){clearTimeout(timer);events.abort();closeMenu();closeSide();host.remove();}};
+  return {mount,syncLanguage,takeAction,query:dashboard.query,receive:dashboard.receive,dispose(){dashboard.close();clearTimeout(timer);events.abort();closeMenu();closeSide();host.remove();}};
 }

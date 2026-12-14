@@ -32,6 +32,16 @@ The dashboard checks the active composer row and its inner bar. Three consecutiv
 - Hover over the rate, token and cache, quota, or context chip. The context card contains display settings. The compact control only stages /compact in an empty, idle composer. Review and send it yourself.
 - Completed assistant turns have reports above their action buttons. Hover for detail. No report is created for a user message, a cancelled turn, or a reply without a matching completed turn ID.
 
+## Usage and diagnostics
+
+Choose **Usage** (用量) beside BTW. The five sections show the overview, sessions, requests, models and health. **Layout** switches between tabs and a scrollable view. Multiple sections can stay open. The layout and open sections persist across launches. The original cache card still opens its historical charts.
+
+- Filter by today, the last seven calendar days, this month or all time (UTC+8). The daily chart displays up to seven days. The account quota always refers to the current account and current limit window.
+- Select a session for its requests. Session aliases change when the service restarts. Tables show ten rows per page. Input includes cache reads. Request records use per-request usage, never the cumulative turn counter. Logs with only a cumulative total count on their last activity date and have no individual request rows.
+- Detailed statistics refresh about every ten seconds while visible. They are excluded from the HTTP preview. The companion only returns the requested page and omits message bodies, thread IDs, filenames and project paths from these tables.
+- **Health** checks the service, ChatGPT connection, composer mount, quota age, log index and active chat match. **Check now** rechecks the current state without issuing another quota request. For a quota refresh, use the quota card.
+- If the widget is missing, run `bash scripts/doctor.command` from this checkout or double-click the installed diagnostic command. It checks the LaunchAgent, service version, connection, mount, component hashes, log directory and quota API. The API check makes a separate read using the signed-in CLI. It does not restart apps, send chat messages, or change preferences. A failed check exits with status 1.
+
 ## Quick controls
 
 The left chips show local Git changes and the configured GitHub remote. Missing integrations insert a prompt. The branch menu copies the active branch name, refreshes local data, switches a clean checkout, or creates a branch. Never force-switch, auto-stash, fetch or push. Repositories with custom local conversion filters require a manual check. Counts refresh every ten seconds. The Git count includes untracked files and counts a staged file with further edits once. The GitHub count compares files in HEAD and the locally cached upstream commit. Its menu shows commit divergence.

@@ -8,6 +8,8 @@ const DEFAULT_PREFS_PATH = path.join(os.homedir(), '.codex', 'codex-dashboard-pr
 
 const DEFAULTS = {
   language: 'auto',
+  usageLayout: 'tabs',
+  usageExpanded: ['overview','models'],
   languageGuideDismissed: true,
   usageGuideDismissed: true,
   quotaDisplay: 'both',
@@ -20,7 +22,7 @@ const DEFAULTS = {
 
 const ALLOWED_KEYS = new Set([
   'barVisualStyle', 'barGithub', 'cacheHitTiers', 'barVisualStyleGuideDismissed',
-  'language',
+  'language', 'usageLayout', 'usageExpanded',
   'languageGuideDismissed',
   'usageGuideDismissed',
   'speedStyle',
@@ -54,6 +56,12 @@ function clean(patch) {
     if (!ALLOWED_KEYS.has(key)) continue;
     if (booleans.has(key)) {
       if (typeof value === 'boolean') values[key] = value;
+    } else if (key === 'usageLayout') {
+      if (value === 'tabs' || value === 'scroll') values[key] = value;
+    } else if (key === 'usageExpanded') {
+      const sections = ['overview','sessions','requests','models','health'];
+      if (Array.isArray(value) && value.length <= sections.length && value.every(v => sections.includes(v)))
+        values[key] = [...new Set(value)];
     } else if (key === 'language') {
       if (typeof value === 'string' && (value === 'auto' || schema.isLanguage(value))) values.language = value;
     } else if (key === 'barColors') {

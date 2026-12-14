@@ -1,9 +1,10 @@
 import { resolveLanguage, localizeMetrics } from './locale.js';
 import { readFileSync } from 'node:fs';
+import { insightsPanel } from './insights-panel.js';
 import { quickTools } from './quick-tools.js';
 import { repoMenu } from './repo-menu.js';
 import { commands } from './commands.js';
-const quickCss=readFileSync(new URL('./quick-style.css',import.meta.url),'utf8');
+const quickCss = ['quick-style.css','insights.css'].map(name => readFileSync(new URL(name,import.meta.url),'utf8')).join('\n');
 import { createRequire } from 'node:module';
 import { installDesktop } from './pulse-desktop.js';
 import { setMarkup } from './pulse-markup.js';
@@ -64,6 +65,6 @@ export function buildPulseBundle(version, prefs) {
     options[0].item.firstElementChild.textContent=language.startsWith('zh')?'跟随 ChatGPT':'Follow ChatGPT';
     caption.textContent=(surface.followsHost()?'Auto · ':'')+languages.find(item=>item.code===language).name;`);
   language = replace(language,/item\.dataset\.language===language/g,'item.dataset.language===selectedCode()');
-  const factories = '{resolveLanguage:' + resolveLanguage + ',localizeMetrics:' + localizeMetrics + ',repoMenu:' + repoMenu + ',quickTools:' + quickTools + ',commands:' + commands + ',quickCss:' + JSON.stringify(quickCss) + ',i18n:' + language + ',theme:' + upstream('theme') + ',usage:' + upstream('usage-ui') + ',install:' + ui + '}';
+  const factories = '{insightsPanel:' + insightsPanel + ',resolveLanguage:' + resolveLanguage + ',localizeMetrics:' + localizeMetrics + ',repoMenu:' + repoMenu + ',quickTools:' + quickTools + ',commands:' + commands + ',quickCss:' + JSON.stringify(quickCss) + ',i18n:' + language + ',theme:' + upstream('theme') + ',usage:' + upstream('usage-ui') + ',install:' + ui + '}';
   return '(' + installDesktop + ')(' + JSON.stringify(version) + ',' + factories + ',' + setMarkup + ',' + JSON.stringify(prefs).replaceAll('<','\\u003c') + ')';
 }

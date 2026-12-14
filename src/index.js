@@ -1,3 +1,4 @@
+import { buildInsights } from './insights.js';
 import { randomUUID } from 'node:crypto';
 import { restartReminder } from './recovery.js';
 import { CdpClient } from './cdp-client.js';
@@ -12,7 +13,7 @@ import { repositoryLookup } from './repository.js';
 import { activeDirectory, SideSession } from './local-tools.js';
 const readRepo=repositoryLookup();
 const side=new SideSession();
-const version = '1.2.0';
+const version = '1.3.0';
 const args = process.argv.slice(2);
 const portArg = (key, fallback) => args.includes(key) ? Number(args[args.indexOf(key) + 1]) : fallback;
 const store = new QuotaStore();
@@ -36,7 +37,10 @@ const onRpc = (_type, status) => {
   metrics.groups = limits.length ? mapQuotaGroups({limitId:'codex',primary:limits[0],secondary:limits[1]}) : [];
   if (quota.failed || (quota.updated && Date.now()-quota.updated>125000)) metrics.quotaError='上次同步已过期，请刷新';
   if (_type==='preview') return metrics;
-  if (!status.thread) { detach(); return metrics; }
+  // Keep session and request lists out of both the preview and ordinary polling.
+  const insights = status.insights ? buildInsights(adapter.sessions,status.insights,
+    {cdp,monitor,quota,thread:status.thread}) : undefined;
+  if (!status.thread) { detach(); return {...metrics,insights}; }
   last = metrics;
   const cwd=activeDirectory(monitor,status.thread);
   if (workspace?.thread!==status.thread || workspace?.cwd!==cwd) {
@@ -47,7 +51,7 @@ const onRpc = (_type, status) => {
   const action=status.action?.thread===status.thread && status.action.scope===scope ? status.action : null;
   const request=status.side?.scope===scope ? status.side : null;
   const local={thread:status.thread,available:!!cwd,scope,...readRepo(cwd,action,status.language),reply:side.poll(status.thread,cwd,request)};
-  return {...metrics,local};
+  return {...metrics,local,insights};
 };
 const previewOnly = args.includes('--preview-only');
 const cdp = previewOnly ? null : new CdpClient({
