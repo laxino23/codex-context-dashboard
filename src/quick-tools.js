@@ -82,6 +82,38 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     activeGroup=null;
     confirmUntil=0;
   }
+  const parked=new Map();
+  let sideScope;
+  function parkSide(){
+    if (!session) return;
+    if (!isPreview()) {
+      session.draft=input.value;
+      session.scroll=log.scrollTop;
+      session.nodes=[...log.childNodes];
+      parked.set(thread,session);
+    }
+    closeSide();
+  }
+  function restoreSide(){
+    const saved=parked.get(thread);
+    if (!saved || !sideScope || !available) return;
+    parked.delete(thread);
+    if (saved.scope!==sideScope) {
+      notify(tr('项目连接已变化，请重新打开','Project connection changed. Please reopen.'));
+      return;
+    }
+    session=saved;
+    log.replaceChildren(...session.nodes);
+    delete session.nodes;
+    input.value=session.draft;
+    delete session.draft;
+    input.disabled=!!session.pending;
+    send.disabled=false;
+    renderSideLabels();
+    btw.setAttribute('aria-expanded','true');
+    show(side);
+    log.scrollTop=session.scroll;
+  }
   function closeSide(){
     hide(side);
     btw.setAttribute('aria-expanded','false');
@@ -116,9 +148,9 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
   }
   function openSide() {
     closeMenu();
-    if (opened(side)) { input.focus(); return; }
-    if (!thread || (!isPreview() && !available)) return notify(tr('未识别本地目录，请先打开项目对话','Open a local project chat first.'));
-    session={id:crypto.randomUUID(),seq:0};
+    if (session) { show(side); input.focus(); return; }
+    if (!thread || conversationId(current)!==thread || (!isPreview() && (!available || !sideScope))) return notify(tr('未识别本地目录，请先打开项目对话','Open a local project chat first.'));
+    session={id:crypto.randomUUID(),seq:0,scope:sideScope};
     session.hint=add(log,'small');
     session.intro=add(log,'div');
     input.disabled=isPreview();
@@ -136,7 +168,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     if (!question) return;
     add(log,'div',question,'me');
     session.seq++;
-    session.sent=false;session.started=Date.now();
+    session.sent=false;
     session.question=question;
     session.language=tr('zh-CN','en');
     session.pending=add(log,'div',tr('正在回答…','Thinking…'));
@@ -272,10 +304,10 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     renderSideLabels();
     repositories.update(repo);
   }
-  function mount(found,theme,data) {
+  function mount(found,theme,data,mounted=true) {
     const id=conversationId(found);
     if (!found || thread!==id || current?.box!==found.box) {
-      closeMenu();closeSide();hide(tip);
+      closeMenu();parkSide();hide(tip);
       dashboard.close();
       host.remove();
     }
@@ -287,31 +319,43 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     if (host.dataset.theme!==theme) host.dataset.theme=theme;
     const local=data?.thread===thread?data:null;
     if (scope!==local?.scope) {
-      if (session || repositories.isOpen()) {
-        closeMenu();closeSide();notify(tr('项目连接已变化，请重新打开','Project connection changed. Please reopen.'));
+      if (repositories.isOpen()) {
+        closeMenu();notify(tr('项目连接已变化，请重新打开','Project connection changed. Please reopen.'));
       }
       scope=local?.scope;
     }
     available=local?.available;
+    sideScope=local?.sideScope;
+    if (session && !isPreview() && (!available || sideScope!==session.scope)) parkSide();
+    if (!session) restoreSide();
+    // Moving the same composer node can dismiss a native popover.
+    if (session && !opened(side)) show(side);
     const next=isPreview()?{git:false}:local?.repository;
     repo=next;
     repositories.update(repo,local?.notice);
     accept(local?.reply);
-    if (session?.pending && !local?.available) accept({id:session.id,seq:session.seq,error:true});
     if (opened(menu)) {position(menu,prompts);if(opened(sub))position(sub,menu,true);}
-    if (!session) return null;
-    const payload={id:session.id,seq:session.seq,scope};
-    if (session.pending && !session.sent) {
-      payload.question=session.question;
-      payload.language=session.language;
-      session.sent=true;
+    if (!session || !mounted) return null;
+    if (session.pending && session.sent && Date.now()-session.started>190000)
+      accept({id:session.id,seq:session.seq,error:true});
+    return packet(session);
+  }
+  function packet(chat) {
+    const payload={id:chat.id,seq:chat.seq,scope:chat.scope};
+    if (chat.pending && !chat.sent) {
+      payload.question=chat.question;
+      payload.language=chat.language;
+      chat.sent=true;
+      chat.started=Date.now();
     }
-    if (session.pending && Date.now()-session.started>190000) accept({...payload,error:true});
     return payload;
   }
   function takeAction() {
     const action=repositories.take();
     return action && action.scope===scope ? action : null;
   }
-  return {mount,syncLanguage,takeAction,query:dashboard.query,receive:dashboard.receive,dispose(){dashboard.close();clearTimeout(timer);events.abort();closeMenu();closeSide();host.remove();}};
+  return {mount,syncLanguage,takeAction,parked:()=>Array.from(parked.values(),packet),
+    query:dashboard.query,receive:dashboard.receive,dispose(){
+      dashboard.close();clearTimeout(timer);events.abort();closeMenu();closeSide();parked.clear();host.remove();
+    }};
 }

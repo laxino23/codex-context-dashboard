@@ -114,7 +114,7 @@ export class CdpClient {
         this.lastError = null;
         this.connected = true;
         this.mounted = status.mounted;
-        if (!status.mounted) this.onUnmount?.();
+        if (!status.mounted) this.onMissingComposer?.();
         if (status.mounted) {
           const value = await this.onRpc('metrics', status);
           if (!this.stopped) await this.evaluate('window.__codexQuota?.update(' + JSON.stringify(value) + ')');

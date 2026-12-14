@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -86,5 +87,47 @@ export class SideSession {
       }).catch(()=>{state.reply={id,seq,error:true};}).finally(()=>{state.controller=null;});
     }
     return state.reply || null;
+  }
+}
+
+// One independent, in-memory CLI session per open BTW panel. Navigation does
+// not retire it. A scope binds the renderer to the original thread and cwd.
+export class SideChats {
+  constructor(directoryFor, ask=askSide) {
+    this.directoryFor=directoryFor;
+    this.ask=ask;
+    this.slots=new Map();
+  }
+  close() {
+    for (const slot of this.slots.values()) slot.session.close();
+    this.slots.clear();
+  }
+  poll(thread,cwd,request,parked=[]) {
+    const hidden=new Map();
+    if (Array.isArray(parked)) {
+      for (const item of parked) if (item?.scope) hidden.set(item.scope,item);
+    }
+    for (const [owner,slot] of this.slots) {
+      const saved=hidden.get(slot.scope);
+      if (owner===thread && cwd===slot.cwd) continue;
+      if (saved && !(owner===thread && cwd)) {
+        // A trusted send may have happened just before the next UI poll.
+        // Check its original directory again before starting a background job.
+        if (!saved.question) continue;
+        if (this.directoryFor(owner)===slot.cwd) {
+          slot.session.poll(owner,slot.cwd,saved);
+          continue;
+        }
+      }
+      slot.session.close();
+      this.slots.delete(owner);
+    }
+    if (!thread || !cwd) return {sideScope:null,reply:null};
+    if (!this.slots.has(thread)) {
+      this.slots.set(thread,{cwd,scope:randomUUID(),session:new SideSession(this.ask)});
+    }
+    const slot=this.slots.get(thread);
+    const packet=request?.scope===slot.scope ? request : hidden.get(slot.scope);
+    return {sideScope:slot.scope,reply:slot.session.poll(thread,cwd,packet)};
   }
 }

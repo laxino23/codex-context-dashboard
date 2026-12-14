@@ -10,21 +10,20 @@ import { SessionMonitor } from './session-parser.js';
 import { AgyMetricsAdapter, mapQuotaGroups } from './agy-adapter.js';
 
 import { repositoryLookup } from './repository.js';
-import { activeDirectory, SideSession } from './local-tools.js';
+import { activeDirectory, SideChats } from './local-tools.js';
 const readRepo=repositoryLookup();
-const side=new SideSession();
-const version = '1.3.0';
+const version = '1.3.1';
 const args = process.argv.slice(2);
 const portArg = (key, fallback) => args.includes(key) ? Number(args[args.indexOf(key) + 1]) : fallback;
 const store = new QuotaStore();
 const monitor = new SessionMonitor();
+const side = new SideChats(thread => activeDirectory(monitor,thread));
 const adapter = new AgyMetricsAdapter({monitor});
 const prefs = new PrefsStore();
 const preferences = () => ({...prefs.get(), usageScope:'local', barPlacement:'inline', quotaMount:'bar', liveSessions:false, barVisualStyleGuideDismissed:true});
 const getBundleCode = () => buildPulseBundle(version, preferences());
 let last, workspace;
-function detach() {
-  side.close();
+function clearWorkspace() {
   last = workspace = null;
 }
 const onRpc = (_type, status) => {
@@ -40,22 +39,22 @@ const onRpc = (_type, status) => {
   // Keep session and request lists out of both the preview and ordinary polling.
   const insights = status.insights ? buildInsights(adapter.sessions,status.insights,
     {cdp,monitor,quota,thread:status.thread}) : undefined;
-  if (!status.thread) { detach(); return {...metrics,insights}; }
-  last = metrics;
   const cwd=activeDirectory(monitor,status.thread);
+  const chat=side.poll(status.thread,cwd,status.side,status.parked);
+  if (!status.thread) { clearWorkspace(); return {...metrics,insights}; }
+  last = metrics;
   if (workspace?.thread!==status.thread || workspace?.cwd!==cwd) {
-    side.close();
     workspace={thread:status.thread,cwd,scope:randomUUID()};
   }
   const {scope}=workspace;
   const action=status.action?.thread===status.thread && status.action.scope===scope ? status.action : null;
-  const request=status.side?.scope===scope ? status.side : null;
-  const local={thread:status.thread,available:!!cwd,scope,...readRepo(cwd,action,status.language),reply:side.poll(status.thread,cwd,request)};
+  const local={thread:status.thread,available:!!cwd,scope,...readRepo(cwd,action,status.language),...chat};
   return {...metrics,local,insights};
 };
 const previewOnly = args.includes('--preview-only');
 const cdp = previewOnly ? null : new CdpClient({
-  port: portArg('--port', 9222), version, getBundleCode, onRpc, onUnmount:detach,
+  port: portArg('--port', 9222), version, getBundleCode, onRpc, onMissingComposer:clearWorkspace,
+  onUnmount:()=>{ clearWorkspace(); side.close(); },
   onStatusChange: s => console.log('[quota]',new Date().toISOString(),
     s.connected ? (s.mounted ? 'Mounted' : 'Waiting for composer') : s.lastError),
 });

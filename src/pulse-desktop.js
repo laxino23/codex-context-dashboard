@@ -221,8 +221,9 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
       misses=0;
       surface.repairStrip?.(row);
     }
-    const side=quick.mount(found,theme(),snapshot?.local);
-    const result = { insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), side, version, mounted:stripReady(row), thread:conversationId(found), refresh, changes };
+    const mounted=stripReady(row);
+    const side=quick.mount(found,theme(),snapshot?.local,mounted);
+    const result = { insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), side, parked:mounted ? quick.parked() : [], version, mounted, thread:conversationId(found), refresh, changes };
     refresh = false;
     changes = {};
     return result;
