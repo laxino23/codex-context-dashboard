@@ -95,7 +95,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
     }
     func showError(_ detail: String) {
         let alert = NSAlert()
-        alert.messageText = localized("暂时无法连接 AGY 仪表盘", "Unable to connect to Codex Dashboard")
+        alert.messageText = localized("暂时无法连接 Codex 仪表盘", "Unable to connect to Codex Dashboard")
         alert.informativeText = detail
         alert.addButton(withTitle: localized("知道了", "OK"))
         NSApp.activate(ignoringOtherApps: true)
@@ -110,7 +110,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
         if let key = identity(app) { UserDefaults.standard.set(key, forKey: reminderKey) }
         let alert = NSAlert()
         alert.messageText = localized("重启 ChatGPT 并启用仪表盘？", "Restart ChatGPT and enable the dashboard?")
-        alert.informativeText = localized("这次启动没有启用仪表盘。重启可能中断正在运行的任务，请先保存草稿。选择暂不重启后，本次运行不再提醒。稍后可点 Dock 的 ChatGPT AGY。", "ChatGPT started without the dashboard. Restarting may interrupt active tasks. Save drafts first. If you choose Not now, you will only be asked again if you click ChatGPT AGY in the Dock or relaunch ChatGPT.")
+        alert.informativeText = localized("这次启动没有启用仪表盘。重启可能中断正在运行的任务，请先保存草稿。选择暂不重启后，本次运行不再提醒。稍后可点 Dock 的 Codex Dashboard。", "ChatGPT started without the dashboard. Restarting may interrupt active tasks. Save drafts first. If you choose Not now, you will only be asked again if you click Codex Dashboard in the Dock or relaunch ChatGPT.")
         alert.addButton(withTitle: localized("暂不重启", "Not now"))
         alert.addButton(withTitle: localized("重启并启用", "Restart and enable"))
         NSApp.activate(ignoringOtherApps: true)

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 const run = promisify(execFile);
 const executable = '/Applications/ChatGPT.app/Contents/MacOS/ChatGPT';
-const launcher = join(homedir(), 'Applications', 'ChatGPT AGY.app');
+const launcher = join(homedir(), 'Applications', 'Codex Dashboard.app');
 
 export function parseDesktop(output) {
   const matches = output.split('\n').flatMap(line => {

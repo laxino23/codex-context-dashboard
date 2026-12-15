@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-app="${1:?Supply an absolute output directory}/ChatGPT AGY.app"
+app="${1:?Supply an absolute output directory}/Codex Dashboard.app"
 [[ "$app" == /* && ! -e "$app" ]] || exit 1
 mkdir -p "$app/Contents/"{MacOS,Resources}
 cp Info.plist "$app/Contents/"

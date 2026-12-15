@@ -13,7 +13,7 @@ import { repositoryLookup } from './repository.js';
 import { activeDirectory, activeSession, projectDirectory, SideChats } from './local-tools.js';
 import { NextPrompt } from './next-prompt.js';
 const readRepo=repositoryLookup();
-const version = '1.4.0';
+const version = '1.4.1';
 const args = process.argv.slice(2);
 const portArg = (key, fallback) => args.includes(key) ? Number(args[args.indexOf(key) + 1]) : fallback;
 const store = new QuotaStore();

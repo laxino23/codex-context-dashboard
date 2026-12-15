@@ -1,7 +1,8 @@
 {
   "name": "codex-context-dashboard",
-  "version": "1.4.0",
-  "description": "AGY composer dashboard for macOS Codex Desktop (ChatGPT.app).",
+  "version": "1.4.1",
+  "description": "Codex Dashboard for ChatGPT Desktop on macOS.",
+  "repository": "github:laxino23/codex-context-dashboard",
   "type": "module",
   "private": true,
   "scripts": {

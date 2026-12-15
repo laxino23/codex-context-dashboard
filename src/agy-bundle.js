@@ -1,3 +1,4 @@
+import { dashboardWidget, dashboardLanguage } from './dashboard-brand.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -111,9 +112,9 @@ export function buildAgyBundle(version = '0.3.0', options = {}) {
     ${bridgeSetup}
     if (window.__agPulseInlineInstalled) return;
     window.__agPulseSurface = (${extractModuleExport(surfaceSrc)})();
-    window.__agPulseI18nFactory = (${extractModuleExport(i18nSrc)});
+    window.__agPulseI18nFactory = (${dashboardLanguage(extractModuleExport(i18nSrc))});
     window.__agPulseThemeFactory = (${extractModuleExport(themeSrc)});
-    window.__agPulseUsageFactory = (${extractModuleExport(usageSrc)});
-    (${extractModuleExport(widgetSrc)})();
+    window.__agPulseUsageFactory = (${extractModuleExport(usageSrc).replaceAll('Antigravity', 'Codex')});
+    (${dashboardWidget(extractModuleExport(widgetSrc))})();
   })();`;
 }

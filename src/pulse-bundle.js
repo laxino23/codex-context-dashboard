@@ -1,3 +1,4 @@
+import { dashboardWidget, dashboardLanguage } from './dashboard-brand.js';
 import { resolveLanguage, localizeMetrics } from './locale.js';
 import { readFileSync } from 'node:fs';
 import { insightsPanel } from './insights-panel.js';
@@ -18,7 +19,7 @@ function replace(source, marker, value) {
 }
 
 export function buildPulseBundle(version, prefs) {
-  let ui = upstream('inline-widget');
+  let ui = dashboardWidget(upstream('inline-widget'));
   const hook = (marker, value) => { ui = replace(ui, marker, value); };
   hook('const instances=[];', `const instances=[];
     surface.metricsReady=()=>{for(const instance of instances)instance.refreshMetrics();};
@@ -52,7 +53,7 @@ export function buildPulseBundle(version, prefs) {
     attribute($('speed-basis-tag'),'title',(language.language.startsWith('zh')?'含思考输出和工具等待时间':'Includes reasoning tokens and tool waits'));
     attribute($('context-compact-btn'),'title',(language.language.startsWith('zh')?'输入框为空且会话空闲时填入 /compact，由你确认发送':'Insert /compact in an empty, idle chat. Review before sending.'));
   `);
-  let language = replace(upstream('i18n'),'本机 {host} · 全部流经统计','本机 {host} · 所有账号的未归档会话');
+  let language = replace(dashboardLanguage(upstream('i18n')),'本机 {host} · 全部流经统计','本机 {host} · 所有账号的未归档会话');
   language = replace(language,"quotaResetExact:'Exact time'","quotaResetExact:'Time'");
   language = replace(language,"quotaResetExactTz:'Exact + zone'","quotaResetExactTz:'Time + zone'");
   language = replace(language,'Local {host} · all local','Local {host} · Unarchived chats across accounts');
@@ -65,6 +66,9 @@ export function buildPulseBundle(version, prefs) {
     options[0].item.firstElementChild.textContent=language.startsWith('zh')?'跟随 ChatGPT':'Follow ChatGPT';
     caption.textContent=(surface.followsHost()?'Auto · ':'')+languages.find(item=>item.code===language).name;`);
   language = replace(language,/item\.dataset\.language===language/g,'item.dataset.language===selectedCode()');
-  const factories = '{insightsPanel:' + insightsPanel + ',resolveLanguage:' + resolveLanguage + ',localizeMetrics:' + localizeMetrics + ',repoMenu:' + repoMenu + ',quickTools:' + quickTools + ',commands:' + commands + ',quickCss:' + JSON.stringify(quickCss) + ',i18n:' + language + ',theme:' + upstream('theme') + ',usage:' + upstream('usage-ui') + ',install:' + ui + '}';
+  // This renderer has no provider quota pools. Keep the actual per-model table.
+  const usage = replace(upstream('usage-ui').replace("hostLabel='Antigravity'", "hostLabel='Codex'"),
+    /    const pools=\{gemini:[\s\S]*?(?=    const modelEntries=Object.entries\(rangeTotals.models\);)/, '');
+  const factories = '{insightsPanel:' + insightsPanel + ',resolveLanguage:' + resolveLanguage + ',localizeMetrics:' + localizeMetrics + ',repoMenu:' + repoMenu + ',quickTools:' + quickTools + ',commands:' + commands + ',quickCss:' + JSON.stringify(quickCss) + ',i18n:' + language + ',theme:' + upstream('theme') + ',usage:' + usage + ',install:' + ui + '}';
   return '(' + installDesktop + ')(' + JSON.stringify(version) + ',' + factories + ',' + setMarkup + ',' + JSON.stringify(prefs).replaceAll('<','\\u003c') + ')';
 }

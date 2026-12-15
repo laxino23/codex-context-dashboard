@@ -1,6 +1,6 @@
 # Codex Dashboard for ChatGPT Desktop
 
-This local macOS companion integrates the [AGY v1.0.33 inline dashboard](https://github.com/wycocoyu/agy-context-dashboard/tree/v1.0.33) with Codex. The unmodified upstream modules and MIT notice live in vendor/agy-1.0.33. The adapter in src/pulse-bundle.js checks every upstream patch point at build time. No application files are patched.
+[Codex Dashboard](https://github.com/laxino23/codex-context-dashboard) adds usage, quota and Git controls to the ChatGPT Desktop composer on macOS. The GitHub icons on dashboard cards open this repository. The GitHub control on the left opens the current project. Use [Issues](https://github.com/laxino23/codex-context-dashboard/issues) for feedback. No ChatGPT application files are modified.
 
 ## Language
 
@@ -21,13 +21,13 @@ shasum -a 256 -c vendor.sha256
 
 ## Using the dashboard
 
-The login service checks for an ordinary ChatGPT launch when disconnected. Two consecutive 12-second checks with one matching desktop process trigger a read-only preflight. If the port is absent, ChatGPT AGY offers a restart once per app launch. Cancelling leaves all sessions running. Clicking the Dock launcher can request the choice again. The app checks the process and connection again after confirmation. The service does not automatically quit ChatGPT or open it after the user has closed it.
+The login service checks for an ordinary ChatGPT launch when disconnected. Two consecutive 12-second checks with one matching desktop process trigger a read-only preflight. If the port is absent, Codex Dashboard offers a restart once per app launch. Cancelling leaves all sessions running. Clicking the Dock launcher can request the choice again. The app checks the process and connection again after confirmation. The service does not automatically quit ChatGPT or open it after the user has closed it.
 
 The dashboard checks the active composer row and its inner bar. Three consecutive missing-bar checks on the same visible row trigger a local strip rebuild, rate-limited to once every 30 seconds. The usage dialog is left intact. Connection and mount transitions are logged separately.
 
-- Use the pinned ChatGPT AGY launcher in ~/Applications. A cold launch starts the original ChatGPT with local debugging enabled and the per-user LaunchAgent attaches the dashboard. A connected instance is reused. Starting the original app from Finder, login restoration, or a deep link can omit the flags. In that case the launcher offers a normal restart with cancellation selected by default. It never force quits the app.
+- Use the pinned Codex Dashboard launcher in ~/Applications. A cold launch starts the original ChatGPT with local debugging enabled and the per-user LaunchAgent attaches the dashboard. A connected instance is reused. Starting the original app from Finder, login restoration, or a deep link can omit the flags. In that case the launcher offers a normal restart with cancellation selected by default. It never force quits the app.
 - Run `scripts/launch-codex-dashboard.command --check` to distinguish a running service from an attached dashboard without changing the session. The standalone command without flags requests a normal restart directly.
-- The signed launcher contains a copy of the script. Build into an empty directory with `bash scripts/dock/build.sh /absolute/output/directory` when updating it. Use `swift scripts/dock/pin.swift --verify` to check the Dock entry. To restore the original pin use `swift scripts/dock/pin.swift --restore` and refresh the Dock. The backup holds only the replaced tile.
+- The signed launcher contains a copy of the script. Build into an empty directory with `bash scripts/dock/build.sh /absolute/output/directory` when updating it. Use `swift scripts/dock/pin.swift --upgrade` to update a previously pinned launcher after installing `~/Applications/Codex Dashboard.app`. Use `swift scripts/dock/pin.swift --verify` to check the Dock entry. To restore the original pin use `swift scripts/dock/pin.swift --restore` and refresh the Dock. The backup holds only the replaced tile.
 - The connection check requires a loopback-only listener belonging to the expected app. The local debugging port gives other local processes control over the desktop app. Keep the port on loopback and only use this with trusted local software.
 - Hover over the rate, token and cache, quota, or context chip. The context card contains display settings. The compact control only stages /compact in an empty, idle composer. Review and send it yourself.
 - Completed assistant turns have reports above their action buttons. Hover for detail. No report is created for a user message, a cancelled turn, or a reply without a matching completed turn ID.
@@ -62,7 +62,11 @@ PROMPTS stages handoff and clean-start instructions for review. After you send t
 
 The bundled Codex app-server provides account limits every minute and on refresh. The dashboard uses the local unarchived Codex session logs to update numerical metrics approximately once per second. Usage totals count locally recorded requests from all accounts by date (UTC+8). The dashboard does not infer an account from a model name. Archived sessions and other devices are excluded. Metrics exclude message text. Use scripts/preview-link.command for a private 15-minute local link. Generating a new link revokes the previous one. The preview shows numerical metrics and the latest completed report with sample Git controls. It excludes repository details, preferences, and side questions and answers.
 
-Speed is an estimate from local token and time records. Completed turn rate divides output including reasoning by elapsed time after first token, which also includes tool waits. The context chart uses the most recent request's cached input, new input, output, and available space. Codex does not supply AGY's category breakdown. The dashboard only shows reported 5-hour and weekly quota windows.
+Speed is an estimate from local token and time records. Completed turn rate divides output including reasoning by elapsed time after first token, which also includes tool waits. The context chart uses the most recent request's cached input, new input, output, and available space. The dashboard only shows reported 5-hour and weekly quota windows.
+
+## Attribution
+
+The inline widgets are adapted from `wycocoyu/agy-context-dashboard` v1.0.33. The unmodified modules and MIT notice live in `vendor/agy-1.0.33`. The dashboard applies its labels and links when assembling the renderer.
 
 ## Verification
 
