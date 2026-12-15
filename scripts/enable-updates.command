@@ -27,8 +27,7 @@ const [sha,work,dir,ancestor]=process.argv.slice(2);
 await verifyCommit(process.cwd(),sha,work+'/allowed');
 saveRelease(dir,{base:sha,active:sha,ancestor});
 NODE
-git archive "$sha" src scripts package.json README.md vendor.sha256 test | tar -x -C "$new"
-cp -R "$root/vendor" "$new/"
+git archive "$sha" src scripts package.json README.md vendor.sha256 vendor test | tar -x -C "$new"
 cd "$new"
 shasum -a 256 -c vendor.sha256
 node --input-type=module -e "import './src/service.js'; import {buildPulseBundle} from './src/pulse-bundle.js'; new Function('return '+buildPulseBundle('check',{}))"

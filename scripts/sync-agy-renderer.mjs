@@ -16,7 +16,11 @@ if (!/^\d+\.\d+\.\d+$/.test(version || '') || !receiptPath)
 const receipt = JSON.parse(fs.readFileSync(receiptPath,'utf8'));
 if (receipt.version !== version || receipt.accepted !== true || !receipt.files)
   throw Error('An accepted AGY receipt for the requested version is required');
-const source = path.join(os.homedir(),'.gemini/config/plugins/antigravity-pulse/compat');
+const plugin = path.join(os.homedir(),'.gemini/config/plugins/antigravity-pulse');
+const pluginManifest = JSON.parse(fs.readFileSync(path.join(plugin,'plugin.json'),'utf8'));
+if (pluginManifest.name !== 'antigravity-pulse' || pluginManifest.version !== version)
+  throw Error('Installed Pulse version does not match the requested version');
+const source = path.join(plugin,'compat');
 const names = ['i18n.cjs','inline-widget.cjs','theme.cjs','usage-ui.cjs'];
 const hash = data => createHash('sha256').update(data).digest('hex');
 const entries = names.map(name => {
@@ -33,7 +37,24 @@ try {
   const bundle = fs.readFileSync(path.join(root,'src/pulse-bundle.js'),'utf8');
   const previous = /vendor\/agy-(\d+\.\d+\.\d+)\//.exec(bundle)?.[1];
   if (!previous) throw Error('Cannot identify current renderer');
+  const compare = (a,b) => {
+    const left=a.split('.').map(Number), right=b.split('.').map(Number);
+    for (let i=0;i<3;i++) if (left[i] !== right[i]) return left[i]-right[i];
+    return 0;
+  };
+  if (compare(version,previous)<0) throw Error('Renderer downgrade refused');
+  if (version === previous) {
+    if (entries.some(({name,data})=>!data.equals(fs.readFileSync(path.join(root,'vendor/agy-'+previous,name)))))
+      throw Error('Version is unchanged but renderer differs');
+    console.log('Renderer '+version+' already matches');
+    process.exit(0);
+  }
+  if (apply) {
+    const status = execFileSync('/usr/bin/git',['status','--porcelain','--untracked-files=all','--','src','test','vendor','vendor.sha256'],{cwd:root,encoding:'utf8'});
+    if (status.trim()) throw Error('Renderer target files have uncommitted changes');
+  }
   const slot = 'vendor/agy-'+version;
+  if (fs.existsSync(path.join(root,slot))) throw Error('Target version already exists');
   fs.mkdirSync(path.join(temp,slot),{recursive:true});
   const license = fs.readFileSync(path.join(root,'vendor/agy-'+previous,'LICENSE'));
   const files = [...entries,{name:'LICENSE',data:license}];
