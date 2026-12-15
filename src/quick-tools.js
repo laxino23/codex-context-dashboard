@@ -1,4 +1,4 @@
-export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,commands,css,conversationId,identity,getLanguage=()=>'zh-CN'}) {
+export function quickTools({insightsPanel,prefs,getTools,save,version,repoMenu,markup,commands,css,conversationId,identity,getLanguage=()=>'zh-CN'}) {
   const tr=(zh,en)=>getLanguage().startsWith('zh')?zh:en;
   const promptsFor=(thread,repo)=>commands(thread,repo,tr('zh-CN','en'));
   const host=document.createElement('div');
@@ -41,7 +41,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     const btn=add(nav,'button');
     btn.id=id;
     btn.type='button';
-    tint(btn,tone);
+    btn.style.setProperty('--tone','var(--pulse-bar-'+id+',var(--'+tone+'))');
     icon(btn,glyph);
     add(btn,'b');
     return btn;
@@ -360,6 +360,8 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     const language=tr('zh-CN','en');
     if (host.lang===language) return;
     host.lang=language;
+    nav.setAttribute('aria-label',tr('快捷工具栏','Quick tools'));
+    syncCaptions();
     renderNext();
     dashboard.localize();
     closeMenu();hide(tip);
@@ -370,6 +372,62 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     renderSideLabels();
     repositories.update(repo);
   }
+  // Translate only known home placeholders. Never replace a React text node,
+  // a user-defined project name, or the name of a remote device.
+  let homeFooter;
+  function syncCaptions(footer=homeFooter) {
+    if (homeFooter && homeFooter!==footer) {
+      for (const el of homeFooter.querySelectorAll('[data-codex-caption]')) el.removeAttribute('data-codex-caption');
+    }
+    homeFooter=footer;
+    if (!footer) return;
+    for (const el of footer.querySelectorAll('[data-composer-utility-bar-scroll-area] button [data-tooltip-overflow-target]')) {
+      const button=el.closest('button'), label=el.textContent.trim();
+      let caption;
+      if (/^(位置|Location)$/i.test(button.getAttribute('aria-label')) && /^(此计算机|This computer)$/i.test(label))
+        caption=tr('此计算机','This computer');
+      if (button.dataset.composerNavigationTarget==='workspace-project' && !button.closest('[data-clear-selector-available]') &&
+          !current?.projectId && /^(选择项目|Select project|Choose project)$/i.test(label))
+        caption=tr('选择项目','Select project');
+      if (!caption || caption===label) el.removeAttribute('data-codex-caption');
+      else if (el.dataset.codexCaption!==caption) el.dataset.codexCaption=caption;
+    }
+  }
+  // Mirror the strip's resolved colors, including contrast adjustments and
+  // live color picker previews, without observing any editor content.
+  let strip, appTheme, lastTools;
+  function syncAppearance() {
+    const theme=strip?.dataset.pulseTheme || appTheme;
+    const style=strip?.dataset.visualStyle || 'pill';
+    if (host.dataset.theme!==theme) host.dataset.theme=theme;
+    if (host.dataset.style!==style) host.dataset.style=style;
+    host.toggleAttribute('data-contrast',theme!==appTheme);
+    for (const button of nav.children) {
+      const key='--pulse-bar-'+button.id;
+      const color=strip?.style.getPropertyValue(key) || '';
+      if (host.style.getPropertyValue(key)!==color) host.style.setProperty(key,color);
+    }
+  }
+  const appearance=new MutationObserver(syncAppearance);
+  function syncTools() {
+    const {quickOrder,quickHidden}=getTools();
+    const key=JSON.stringify([quickOrder,quickHidden,isPreview()]);
+    if (key===lastTools) return;
+    lastTools=key;
+    const visible=[];
+    for (const id of quickOrder) {
+      const button=root.getElementById(id);
+      button.hidden=quickHidden.includes(id) || (isPreview() && (button===usage || button===nextButton));
+      button.removeAttribute('data-split');
+      nav.append(button);
+      if (!button.hidden) visible.push(button);
+    }
+    if (visible.length>1) visible[Math.ceil(visible.length/2)].dataset.split='';
+    host.toggleAttribute('data-empty',!visible.length);
+    if (nextButton.hidden && pending) stopNext();
+    if (prompts.hidden || git.hidden) closeMenu();
+    if (usage.hidden) dashboard.close();
+  }
   function mount(found,theme,data,mounted=true) {
     const id=conversationId(found);
     if (!found || thread!==id || current?.box!==found.box || current?.projectId!==found.projectId) {
@@ -378,12 +436,24 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
       host.remove();
     }
     current=found;thread=id;
-    if (!found) return;
+    const bar=found?.row.querySelector(':scope > [data-ag-pulse-bar]');
+    if (bar!==strip) {
+      appearance.disconnect();
+      strip=bar;
+      if (strip) appearance.observe(strip,{attributes:true,attributeFilter:['style','data-pulse-theme','data-visual-style']});
+    }
+    if (!found) { syncCaptions(null); return; }
     syncLanguage();
-    usage.hidden=isPreview();
-    nextButton.hidden=isPreview();
-    if (host.nextElementSibling!==found.box) found.box.before(host);
-    if (host.dataset.theme!==theme) host.dataset.theme=theme;
+    syncTools();
+    appTheme=theme;
+    syncAppearance();
+    const home=!thread && found.box.closest('[data-codex-composer-root][data-composer-placement=home]');
+    const footer=home && home.querySelector('[data-composer-utility-rail][data-composer-rail-placement=above] [data-composer-footer-responsive]:has(> [data-composer-utility-bar-scroll-area])');
+    syncCaptions(footer);
+    host.toggleAttribute('data-home',!!footer);
+    if (footer) {
+      if (host.parentElement!==footer) footer.append(host);
+    } else if (host.nextElementSibling!==found.box) found.box.before(host);
     const matches=thread ? data?.thread===thread : found.projectId && data?.thread===null && found.projectId===data.projectId;
     const local=matches ? data : null;
     if (scope!==local?.scope) {
@@ -424,8 +494,10 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     const action=repositories.take();
     return action && action.scope===scope ? action : null;
   }
-  return {mount,syncLanguage,takeAction,nextPacket,syncNext,parked:()=>Array.from(parked.values(),packet),
+  return {mount,syncLanguage,syncTools,takeAction,nextPacket,syncNext,parked:()=>Array.from(parked.values(),packet),
     query:dashboard.query,receive:dashboard.receive,dispose(){
+      syncCaptions(null);
+      appearance.disconnect();
       dashboard.close();clearTimeout(timer);events.abort();stopNext();closeMenu();closeSide();parked.clear();host.remove();
     }};
 }

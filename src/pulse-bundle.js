@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { insightsPanel } from './insights-panel.js';
 import { quickTools } from './quick-tools.js';
 import { repoMenu } from './repo-menu.js';
+import { extraColors, quickIds, quickSettings } from './composer-settings.js';
 import { commands } from './commands.js';
 const quickCss = ['quick-style.css','insights.css'].map(name => readFileSync(new URL(name,import.meta.url),'utf8')).join('\n');
 import { createRequire } from 'node:module';
@@ -11,6 +12,7 @@ import { installDesktop } from './pulse-desktop.js';
 import { setMarkup } from './pulse-markup.js';
 
 const require = createRequire(import.meta.url);
+const upstreamColors = require('../vendor/agy-1.0.33/theme.cjs')().BAR_COLOR_KEYS;
 const upstream = name => require('../vendor/agy-1.0.33/' + name + '.cjs').toString();
 function replace(source, marker, value) {
   const next = source.replace(marker, () => value);
@@ -53,7 +55,29 @@ export function buildPulseBundle(version, prefs) {
     attribute($('speed-basis-tag'),'title',(language.language.startsWith('zh')?'含思考输出和工具等待时间':'Includes reasoning tokens and tool waits'));
     attribute($('context-compact-btn'),'title',(language.language.startsWith('zh')?'输入框为空且会话空闲时填入 /compact，由你确认发送':'Insert /compact in an empty, idle chat. Review before sending.'));
   `);
+  // Extend the existing swatches and contrast correction without editing vendor files.
+  const extendColors = source => replace(source, /const BAR_COLOR_KEYS\s*=\s*\[[^\]]+\];/,
+    'const BAR_COLOR_KEYS=' + JSON.stringify([...upstreamColors, ...extraColors]) + ';');
+  hook('const colorSlots=[', "const accentHex=getComputedStyle(node).getPropertyValue('--pulse-accent').trim();const colorSlots=[");
+  hook("['quota','barColorQuota','#0284c7'],", "['quota','barColorQuota',accentHex],['weekly','barColorWeekly',colors.quota||accentHex],");
+  hook("['cacheHit','barColorCacheHit','#315fc4']", "['cacheHit','barColorCacheHit',accentHex]");
+  hook(`const cls=secondary?' class="quota-secondary"':'';`, `const cls=' data-window="'+w+'"'+(secondary?' class="quota-secondary"':'');`);
+  hook("attribute(svgEl,'data-ring-mode',view.dual?'dual':'single');", `
+    attribute(chipEl,'data-window',quotaDisplay.value==='both'&&view.dual?null:view.show);
+    attribute(svgEl,'data-ring-mode',view.dual?'dual':'single');`);
+  hook("attribute(chipEl,'data-quota-level','unknown');", "attribute(chipEl,'data-window',null);attribute(chipEl,'data-quota-level','unknown');");
+  hook("const sig=JSON.stringify([language.language,order,", "const sig=JSON.stringify([surface.quickPreferences(),language.language,order,");
+  hook('body.replaceChildren(secTheme,cols,note);', `
+    const shortcuts = surface.quickSettings({mk,t,buildColorList,activeScheme,settings:surface.quickPreferences(),
+      save:surface.saveQuick,refresh:renderSettingsModal});
+    body.replaceChildren(secTheme,shortcuts,cols,note);`);
+  hook('void barPrefs.reset();', `
+    surface.resetQuick();
+    void turnFooter.choose(true);
+    void barPrefs.reset();
+    renderSettingsModal();`);
   let language = replace(dashboardLanguage(upstream('i18n')),'本机 {host} · 全部流经统计','本机 {host} · 所有账号的未归档对话');
+  language = extendColors(language);
   // Keep Codex terms and measurement descriptions separate from the upstream dictionaries.
   language = replace(language,'const t=(key,args={})=>',`
     Object.assign(dictionary['zh-CN'],{
@@ -62,8 +86,11 @@ export function buildPulseBundle(version, prefs) {
       peakSpeed:'峰值速度',e2eSpeed:'含等待的均速',e2eShort:'含等待',e2eBasis:'已完成轮次的总输出 Token 数除以总耗时，包含等待首个 Token 的时间。',
       ttftShort:'首字等待中位数',ttft:'首字等待时间中位数',ttftBasis:'等待首个 Token 的时间中位数为 {p50}',
       quotaDisplayBoth:'同时显示',quotaDisplayWeekly:'仅周额度',quotaRingUnknown:'剩余额度未知',
-      barContextChipMode:'上下文标签',barVisualStyle:'状态栏样式',barVisualStylePill:'圆角',barVisualStyleClassic:'平铺',
-      barVisualStyleSaveFailed:'无法保存状态栏样式，请重试。',panelThemeHost:'跟随应用',settingsMode:'外观',modeAuto:'自动',
+      quickHeading:'快捷工具栏',quick_git:'代码',quick_usage:'用量',quick_next:'下一步',quick_prompts:'指令',
+      barColorQuota:'额度圆环与数字',barColorWeekly:'周额度',barColorCacheHit:'缓存命中率',
+      barColorContext:'上下文',cacheChipMode:'用量与缓存',cacheChipModeBoth:'总量和命中率',
+      barContextChipMode:'上下文标签',barVisualStyle:'按钮样式',barVisualStylePill:'圆角',barVisualStyleClassic:'平铺',
+      barVisualStyleSaveFailed:'无法保存按钮样式，请重试。',panelThemeHost:'跟随应用',settingsMode:'外观',modeAuto:'跟随应用',
       pulseSettingsSubtitle:'配色、外观和显示内容',settingsSectionTheme:'配色与外观',settingsSectionBar:'状态栏内容与顺序',
       turnFooter:'在回复下方显示统计',turnFooterCache:'缓存命中率',
       contextCompactBtnTitle:'将 /compact 填入输入框，确认后再发送'
@@ -74,8 +101,12 @@ export function buildPulseBundle(version, prefs) {
       peakSpeed:'Peak speed',e2eSpeed:'Including wait time',e2eShort:'Including wait',e2eBasis:'Output tokens divided by total time for completed turns, including the wait for the first token.',
       ttftShort:'First token (median)',ttft:'Median time to first token',ttftBasis:'Median time to first token {p50}',
       quotaDisplayBoth:'Both',quotaDisplayWeekly:'Weekly only',quotaRingUnknown:'Remaining quota unknown',
+      quickHeading:'Quick tools',quick_git:'Code',quick_usage:'Usage',quick_next:'Next',quick_prompts:'Prompts',
+      barColorQuota:'Quota ring and values',barColorWeekly:'Weekly quota',barColorCacheHit:'Cache hit rate',
+      barColorContext:'Context',cacheChipMode:'Tokens & cache',cacheChipModeBoth:'Both',modeAuto:'Match app',
+      barContextChipMode:'Context label',barVisualStyle:'Button style',barVisualStyleClassic:'Flat',
       barVisualStylePill:'Rounded',panelThemeHost:'Match app',settingsSectionTheme:'Colors and appearance',
-      settingsSectionBar:'Status bar items and order',settingsSectionGeneral:'Display and language',pulseSettingsSubtitle:'Colors, appearance and status bar items',
+      settingsSectionBar:'Status bar layout',settingsSectionGeneral:'Display and language',pulseSettingsSubtitle:'Colors, appearance and visible items',
       turnFooter:'Show stats below replies',turnFooterCache:'Cache hit rate',basisShortAll:'Output including reasoning',
       contextCompactBtnTitle:'Insert /compact for review before sending'
     });
@@ -99,6 +130,6 @@ export function buildPulseBundle(version, prefs) {
       const tokenUnit=language.language==='en'?(total===1?'token':'tokens'):'Token';
       patchText(val.children[1],tokenUnit);
       const title=full(total)+' '+tokenUnit;`);
-  const factories = '{insightsPanel:' + insightsPanel + ',resolveLanguage:' + resolveLanguage + ',localizeMetrics:' + localizeMetrics + ',repoMenu:' + repoMenu + ',quickTools:' + quickTools + ',commands:' + commands + ',quickCss:' + JSON.stringify(quickCss) + ',i18n:' + language + ',theme:' + upstream('theme') + ',usage:' + usage + ',install:' + ui + '}';
+  const factories = '{quickIds:' + JSON.stringify(quickIds) + ',quickSettings:' + quickSettings + ',insightsPanel:' + insightsPanel + ',resolveLanguage:' + resolveLanguage + ',localizeMetrics:' + localizeMetrics + ',repoMenu:' + repoMenu + ',quickTools:' + quickTools + ',commands:' + commands + ',quickCss:' + JSON.stringify(quickCss) + ',i18n:' + language + ',theme:' + extendColors(upstream('theme')) + ',usage:' + usage + ',install:' + ui + '}';
   return '(' + installDesktop + ')(' + JSON.stringify(version) + ',' + factories + ',' + setMarkup + ',' + JSON.stringify(prefs).replaceAll('<','\\u003c') + ')';
 }

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import createI18n from '../vendor/agy-1.0.33/i18n.cjs';
+import createTheme from '../vendor/agy-1.0.33/theme.cjs';
+import {extraColors, quickIds} from './composer-settings.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -38,6 +40,8 @@ const ALLOWED_KEYS = new Set([
   'cacheHitTiers',
   'barOrder',
   'barHidden',
+  'quickOrder',
+  'quickHidden',
   'contextChipMode',
   'stripMode',
   'barPlacement',
@@ -45,6 +49,8 @@ const ALLOWED_KEYS = new Set([
 ]);
 
 const schema = createI18n('zh-CN');
+const palette = createTheme();
+palette.BAR_COLOR_KEYS.push(...extraColors);
 const booleans = new Set(['barGithub','cacheHitTiers','barVisualStyleGuideDismissed',
   'languageGuideDismissed','usageGuideDismissed','autoRelaunchDebug','hostUiLocalization',
   'inlineCacheHit','turnFooter']);
@@ -64,8 +70,11 @@ function clean(patch) {
         values[key] = [...new Set(value)];
     } else if (key === 'language') {
       if (typeof value === 'string' && (value === 'auto' || schema.isLanguage(value))) values.language = value;
+    } else if (key === 'quickOrder' || key === 'quickHidden') {
+      if (Array.isArray(value) && (key === 'quickHidden' || value.length === quickIds.length) &&
+          new Set(value).size === value.length && value.every(id => quickIds.includes(id))) values[key] = [...value];
     } else if (key === 'barColors') {
-      if (value && typeof value === 'object' && !Array.isArray(value)) values[key] = schema.normalizeBarColors(value);
+      if (value && typeof value === 'object' && !Array.isArray(value)) values[key] = palette.normalizeBarColors(value);
     } else {
       const normalize = schema['normalize' + key[0].toUpperCase() + key.slice(1)];
       if (normalize && (typeof value === 'string' || Array.isArray(value)) &&

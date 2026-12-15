@@ -48,11 +48,48 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     [data-codex-report] .ag-pulse-turn-footer-text {white-space:normal;overflow:visible;overflow-wrap:anywhere}
     [data-codex-report] button {visibility:hidden}
     [data-codex-report]:hover button {visibility:visible}
+    /* The home rail normally overlaps the rounded editor by 20px. Keep its
+       native scroll area, selectors and menus, with one shared toolbar row. */
+    [data-composer-placement=home] [data-composer-rail-placement=above][data-composer-rail]:has([data-codex-quick]) {
+      margin:0 4px 5px!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important
+    }
+    [data-composer-placement=home] [data-composer-utility-rail]:has([data-codex-quick]) {
+      padding:0 3px!important;background:transparent!important;border-radius:0!important;container:codex-home / inline-size
+    }
+    [data-composer-placement=home] [data-composer-footer-responsive]:has(> [data-codex-quick]) {
+      padding:2px!important;gap:6px;align-items:center;border-radius:15px;
+      --tools-ink:#586175;--tools-bg:#f4f5f7;color:var(--tools-ink);background:var(--tools-bg)
+    }
+    [data-composer-placement=home] [data-composer-footer-responsive]:has(> [data-codex-quick][data-theme=dark]) {
+      --tools-ink:#c0c6d2;--tools-bg:#292b30
+    }
+    [data-composer-placement=home] [data-composer-footer-responsive]:has(> [data-codex-quick][data-style=classic]) {
+      border-radius:5px;--tools-radius:4px
+    }
+    [data-composer-placement=home] [data-composer-utility-bar-scroll-area]:has(~ [data-codex-quick]) {
+      flex:0 1 auto;max-width:calc(100% - 350px);margin:0
+    }
+    [data-composer-placement=home] [data-composer-utility-bar-scroll-area]:has(~ [data-codex-quick]) > div {gap:2px}
+    [data-composer-placement=home] [data-composer-utility-bar-scroll-area]:has(~ [data-codex-quick]) button {
+      height:26px;min-height:0;color:var(--tools-ink);font-size:12px;font-weight:500;border-radius:var(--tools-radius,12px)
+    }
+    [data-composer-placement=home] [data-composer-utility-bar-scroll-area]:has(~ [data-codex-quick]) button :is(svg,[data-tooltip-overflow-target]) {
+      color:var(--tools-ink);font-size:12px
+    }
+    [data-composer-placement=home] [data-composer-utility-bar-scroll-area]:has(~ [data-codex-quick]) svg {width:14px;height:14px}
+    [data-composer-placement=home] [data-composer-utility-bar-scroll-area] button [data-codex-caption] {font-size:0!important}
+    [data-composer-placement=home] [data-codex-caption]::after {content:attr(data-codex-caption);font-size:12px}
+    @container codex-home (max-width:640px) {
+      [data-composer-placement=home] [data-composer-footer-responsive]:has(> [data-codex-quick]) {flex-wrap:wrap;row-gap:0}
+      [data-composer-placement=home] [data-composer-utility-bar-scroll-area]:has(~ [data-codex-quick]) {flex-basis:100%;max-width:100%}
+    }
   `;
   document.head.append(style);
   const css = `
     :host {--pulse-accent:#b38008!important;--pulse-quota-accent:var(--pulse-accent)!important;--pulse-ring:var(--pulse-accent)!important;--pulse-emphasis:var(--pulse-accent)!important}
-    :host([data-codex-theme=dark]) {--pulse-accent:#e8b931!important}
+    :host([data-pulse-theme=dark]) {--pulse-accent:#e8b931!important}
+    :host([data-pulse-theme=dark][data-codex-theme=light]) .bar,
+    :host([data-pulse-theme=light][data-codex-theme=dark]) .bar {background:var(--pulse-background)!important}
     :host .bar{flex:none!important;width:max-content!important;max-width:none!important;white-space:nowrap}
     :host([data-codex-density=snug]) .bar{padding-inline:2px!important}
     :host([data-codex-density=snug]) .bar .chip{padding-inline:3px!important;gap:3px!important;font-size:10.8px!important}
@@ -64,13 +101,29 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
       box-shadow:0 6px 24px #0002,0 0 12px color-mix(in srgb,var(--pulse-accent) 13%,transparent)!important;
       --codex-panel:#fffefa;
     }
-    :host([data-codex-theme=dark]) :is(.card,.turn-popover,.comp-drilldown-popover,.language-guide,.waterline-tip){--codex-panel:#201f1d}
+    :host([data-pulse-theme=dark]) :is(.card,.turn-popover,.comp-drilldown-popover,.language-guide,.waterline-tip){--codex-panel:#201f1d}
     .composition-seg-cached{background:#28cca2;fill:#28cca2}.composition-seg-fresh{background:#8a8af2;fill:#8a8af2}
     .composition-seg-generated{background:#ee9140;fill:#ee9140}
     .quota-reset-row{flex-wrap:wrap;row-gap:4px}
     :host([lang=en]) .quota-reset-row .composition-toggle-btn{padding-inline:4px;font-size:10px}
-    #cache-hit,.trend-line{--pulse-emphasis:var(--pulse-accent)}
-    .bar #cache-hit{color:var(--pulse-accent)!important}
+    .trend-line{--pulse-emphasis:var(--pulse-accent)}
+    .bar [data-window=weekly] #quota-text,.bar #quota-text [data-window=weekly] {color:var(--pulse-bar-weekly,var(--pulse-bar-quota,inherit))}
+    .bar [data-card=quota] .quota-ring [data-ring-arc=weekly][data-arc-level=ok],
+    .bar [data-card=quota][data-window=weekly] .quota-ring [data-ring-arc=single][data-arc-level=ok] {
+      stroke:var(--pulse-bar-weekly,var(--pulse-bar-quota,var(--pulse-quota-accent)))
+    }
+    .settings-cols,.settings-section {align-content:start;align-items:start}
+    .settings-cols .settings-section+.settings-section {padding-top:0;border:0}
+    .settings-body,.settings-section,.bar-customize-list,.bar-color-list,.settings-kv-list {grid-template-columns:minmax(0,1fr)}
+    .settings-kv,.bar-color-row {flex-wrap:wrap}
+    .quick-settings .bar-color-label {flex:1}
+    .quick-settings .bar-color-row:has([aria-checked=false]) .bar-color-label {color:var(--pulse-muted)}
+    .settings-body {container:codex-settings / inline-size;text-align:left}
+    .settings-kv .language-options {max-width:100%;flex-wrap:wrap}
+    @container codex-settings (max-width:420px) {
+      .settings-cols {grid-template-columns:1fr}
+      .quick-settings .bar-color-ctrls {order:3;flex-basis:100%}
+    }
     [data-setting-key="barPlacement"],[data-setting-key="quotaMount"],[data-setting-key="liveSessions"],
     [data-setting-key="accountSwitcher"],[data-setting-key="quotaFetch"],.settings-kv:has(#host-i18n-label),
     .bar-migrate-note,.language-guide{display:none!important}
@@ -124,7 +177,8 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     node.classList.toggle('minimal', minimal);
     node.classList.remove('minimal-empty','minimal-icon');
     // Measure once per width or text change. Never scale popovers or native controls.
-    const key = [width, bar.textContent, minimal, node.dataset.visualStyle].join('|');
+    const key = [width, bar.textContent, minimal, node.dataset.visualStyle, node.dataset.cacheChipMode,
+      ...Array.from(bar.querySelectorAll('.chip:not([hidden])'),chip=>chip.dataset.card)].join('|');
     if (node._codexSize !== key) {
       node._codexSize = key;
       node.classList.remove('icons-only');
@@ -168,6 +222,10 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
   let choice = initialPrefs.language || 'auto';
   const resolve = () => factories.resolveLanguage(choice, document.documentElement.lang, navigator.language);
   let snapshot, refresh = false, prefs = {...initialPrefs, language:resolve()}, changes = {};
+  surface.quickSettings = factories.quickSettings;
+  surface.quickPreferences = () => ({quickOrder:prefs.quickOrder || factories.quickIds, quickHidden:prefs.quickHidden || []});
+  surface.saveQuick = patch => host.setPreferences(patch);
+  surface.resetQuick = () => surface.saveQuick({quickOrder:factories.quickIds, quickHidden:[]});
   surface.followsHost = () => choice === 'auto';
   surface.chooseLanguage = (code, choose) => {
     choice = code;
@@ -189,6 +247,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
       }
       prefs = { ...prefs, ...patch, revision:prefs.revision + 1 };
       Object.assign(changes,patch);
+      if (patch.quickOrder || patch.quickHidden) quick.syncTools();
       if (patch.language) {
         // The upstream picker accepts concrete languages only. Persist the actual choice.
         changes.language = choice;
@@ -211,7 +270,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     if (e.source === window && e.origin === location.origin && e.data?.type === 'mcp-notification' &&
       ['account/rateLimits/updated','turn/completed'].includes(e.data.method)) refresh = true;
   };
-  const quick=factories.quickTools({insightsPanel:factories.insightsPanel, prefs,
+  const quick=factories.quickTools({insightsPanel:factories.insightsPanel, prefs, getTools:surface.quickPreferences,
     save:host.setPreferences, version, repoMenu:factories.repoMenu,markup:setMarkup,commands:factories.commands,css:factories.quickCss,conversationId,identity,getLanguage:()=>prefs.language});
   let missingRow, misses=0, retryAfter=0;
   function stripReady(row) {

@@ -44,6 +44,12 @@ Choose **Usage** (用量) beside Code. The five sections show the overview, chat
 
 ## Quick controls
 
+Open **Settings** from the context card. **Quick tools** lets you recolor, hide or reorder Code, Usage, Next and Prompts. Drag a row or use the arrow buttons. These choices are separate from the status bar layout. Both bars share the appearance and button style. **Reset** restores both layouts and their colors.
+
+**Weekly quota** follows the quota color until you choose a separate color. Low quota and high context use retain their warning colors. **Tokens & cache** can show either value or both. The hit rate supports a fixed color or automatic thresholds.
+
+In new chats, the native location, project and more controls share the toolbar with quick tools. Narrow windows place them on a separate row. Existing chats keep their original composer layout.
+
 In a new local project chat, the dashboard matches the selected project ID to a single registered folder in the desktop app's local settings database. Git and GitHub details are read locally before the first message. Branch changes and side chats still require an established chat with a matching session log. Remote, missing and ambiguous project selections stay unrecognized. The dashboard never guesses from a display name or the last chat.
 
 When the floating summary is visible, the dashboard keeps the transcript and composer centered together while there is room for both the conversation and the summary. Narrow panes retain the space needed for the summary. Opening a file panel is unnecessary.

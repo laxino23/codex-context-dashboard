@@ -8,7 +8,7 @@ button:disabled{opacity:.5;cursor:default}
 svg{flex:none;width:12px;height:12px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
 nav{display:flex;align-items:center;gap:5px;padding:0 2px 5px;height:29px}
 nav span:has(svg){display:flex;flex:none}
-nav .name{overflow:hidden;text-overflow:ellipsis;max-width:160px;color:var(--sub);font-weight:450}
+nav .name{overflow:hidden;text-overflow:ellipsis;max-width:160px;color:color-mix(in srgb,var(--tone) 78%,var(--fg));font-weight:450}
 nav button{height:24px;gap:5px;border-radius:7px;color:var(--tone);padding:0 7px;font-size:12px;flex:none}
 nav button b{font:inherit;letter-spacing:normal;background:none;padding:0}
 nav button svg{height:14px;width:14px}
@@ -16,9 +16,9 @@ nav button>span:last-child svg{width:11px;height:11px}
 nav button[aria-expanded=true]>span:last-child svg{transform:rotate(180deg)}
 nav strong:empty,nav .name:empty{display:none}
 #git strong{font-size:10px;line-height:16px;padding:0 5px;color:var(--orange);background:color-mix(in srgb,var(--orange) 11%,transparent);border-radius:6px}
-#next{margin-left:auto;background:color-mix(in srgb,var(--tone) 10%,transparent)}
+#next{background:color-mix(in srgb,var(--tone) 10%,transparent)}
 #next:hover{background:color-mix(in srgb,var(--tone) 17%,transparent)}
-#next[hidden]{display:none}
+nav button[hidden],:host([data-empty]) nav{display:none}
 button:is(:hover,[aria-expanded=true],.selected){background:color-mix(in srgb,var(--tone) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 46%,transparent)}
 b{font-size:10px;font-weight:750;letter-spacing:.45px;padding:0 4px;text-align:center;color:var(--tone);background:color-mix(in srgb,var(--tone) 15%,transparent);border-radius:4px}
 em{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--tone);box-shadow:0 0 8px color-mix(in srgb,var(--tone) 54%,transparent);flex:none}
@@ -78,6 +78,23 @@ footer button{background:color-mix(in srgb,var(--sky) 16%,transparent);margin-le
   @keyframes next-spin{to{transform:rotate(360deg)}}
 }
 @container(max-width:570px){nav .name{display:none}}
-@container(max-width:420px){nav{gap:2px}nav button{gap:4px;padding-inline:5px}#usage b{display:none}}
+@container(max-width:420px){nav{gap:2px}nav button{gap:4px;padding-inline:5px}}
+@container(max-width:365px){#usage b{display:none}}
 @container(max-width:340px){#prompts b,#git b,nav button>span:last-child:has(svg){display:none}}
 @container(max-width:240px){#git strong,#next b{display:none}}
+
+:host([data-style=pill]) nav button{border-radius:99px}
+:host([data-style=classic]) nav button{border-radius:4px}
+:host([data-style=classic]) #next:not(:hover){background:transparent}
+:host([data-contrast]:not([data-home])) nav{background:var(--bg);padding:2px 4px;margin-bottom:4px;border-radius:9px}
+nav [data-split]{margin-inline-start:auto}
+:host([data-home]){flex:1 1 340px;min-width:0}
+:host([data-home][data-empty]){flex:0 0 0}
+:host([data-home]) nav{height:30px;padding:0 1px;gap:2px}
+:host([data-home]) nav button{height:26px;font-weight:550;padding-inline:5px}
+@container (min-width:400px){
+  :host([data-home]) nav .name:not(:empty){display:block;max-width:clamp(0px,100cqi - 377px,115px)}
+}
+@container codex-home (min-width:641px){
+  nav::before{content:"";width:1px;height:14px;background:var(--line);margin-right:4px;flex:none}
+}
