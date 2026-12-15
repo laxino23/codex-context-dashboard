@@ -2,10 +2,12 @@ import { dashboardWidget, dashboardLanguage } from './dashboard-brand.js';
 import { resolveLanguage, localizeMetrics } from './locale.js';
 import { readFileSync } from 'node:fs';
 import { insightsPanel } from './insights-panel.js';
+import { homeMenus } from './home-menus.js';
 import { quickTools } from './quick-tools.js';
 import { repoMenu } from './repo-menu.js';
 import { extraColors, quickIds, quickSettings } from './composer-settings.js';
 import { commands } from './commands.js';
+const pickerCss = readFileSync(new URL('home-menus.css',import.meta.url),'utf8');
 const quickCss = ['quick-style.css','insights.css'].map(name => readFileSync(new URL(name,import.meta.url),'utf8')).join('\n');
 import { createRequire } from 'node:module';
 import { installDesktop } from './pulse-desktop.js';
@@ -130,6 +132,6 @@ export function buildPulseBundle(version, prefs) {
       const tokenUnit=language.language==='en'?(total===1?'token':'tokens'):'Token';
       patchText(val.children[1],tokenUnit);
       const title=full(total)+' '+tokenUnit;`);
-  const factories = '{quickIds:' + JSON.stringify(quickIds) + ',quickSettings:' + quickSettings + ',insightsPanel:' + insightsPanel + ',resolveLanguage:' + resolveLanguage + ',localizeMetrics:' + localizeMetrics + ',repoMenu:' + repoMenu + ',quickTools:' + quickTools + ',commands:' + commands + ',quickCss:' + JSON.stringify(quickCss) + ',i18n:' + language + ',theme:' + extendColors(upstream('theme')) + ',usage:' + usage + ',install:' + ui + '}';
+  const factories = '{homeMenus:'+homeMenus+',pickerCss:'+JSON.stringify(pickerCss)+',quickIds:' + JSON.stringify(quickIds) + ',quickSettings:' + quickSettings + ',insightsPanel:' + insightsPanel + ',resolveLanguage:' + resolveLanguage + ',localizeMetrics:' + localizeMetrics + ',repoMenu:' + repoMenu + ',quickTools:' + quickTools + ',commands:' + commands + ',quickCss:' + JSON.stringify(quickCss) + ',i18n:' + language + ',theme:' + extendColors(upstream('theme')) + ',usage:' + usage + ',install:' + ui + '}';
   return '(' + installDesktop + ')(' + JSON.stringify(version) + ',' + factories + ',' + setMarkup + ',' + JSON.stringify(prefs).replaceAll('<','\\u003c') + ')';
 }

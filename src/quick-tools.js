@@ -1,4 +1,4 @@
-export function quickTools({insightsPanel,prefs,getTools,save,version,repoMenu,markup,commands,css,conversationId,identity,getLanguage=()=>'zh-CN'}) {
+export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,repoMenu,markup,commands,css,conversationId,identity,getLanguage=()=>'zh-CN'}) {
   const tr=(zh,en)=>getLanguage().startsWith('zh')?zh:en;
   const promptsFor=(thread,repo)=>commands(thread,repo,tr('zh-CN','en'));
   const host=document.createElement('div');
@@ -142,12 +142,16 @@ export function quickTools({insightsPanel,prefs,getTools,save,version,repoMenu,m
   const send=add(footer,'button');
   const isPreview=()=>!!current?.box.dataset.previewId;
   let nextTurn,pending;
+  const predictionSelector='[data-cumberbatch][inert][aria-hidden=true]:has(> .cumberbatch-content)';
   function renderNext() {
+    const title=pending ? tr('正在生成草稿，点击取消','Drafting a follow-up. Click to cancel.') :
+      current?.editor.querySelector(predictionSelector) ?
+        tr('将灰色建议填入输入框，可编辑后发送。不额外消耗额度。','Use the suggested message as an editable draft. No extra quota used.') :
+        tr('根据最新回复起草下一条消息。会消耗额度，不会自动发送。','Draft a follow-up from the latest reply. Uses quota. Review before sending.');
+    if (nextButton.title===title) return;
     nextButton.querySelector('b').textContent=pending ? tr('取消','Cancel') : tr('下一步','Next');
-    nextButton.title=pending ? tr('正在生成提示词，点击取消','Generating a prompt. Click to cancel.') :
-      tr('让 GPT 根据最新回复起草下一条消息。会消耗额度，不会自动发送。',
-        'Ask GPT to draft a follow-up from the latest reply. Uses quota. Nothing is sent to the chat automatically.');
-    nextButton.setAttribute('aria-label',nextButton.title);
+    nextButton.title=title;
+    nextButton.setAttribute('aria-label',title);
     nextButton.setAttribute('aria-busy',String(!!pending));
   }
   function stopNext() {
@@ -156,10 +160,29 @@ export function quickTools({insightsPanel,prefs,getTools,save,version,repoMenu,m
     pending=null;
     renderNext();
   }
-  function emptyComposer() {
+  function composerState() {
     const {editor,box}=current;
-    return editor.isConnected && editor.isContentEditable && !editor.textContent &&
-      !editor.querySelector('img,[contenteditable=false]') && !box.querySelector('[data-attachment]');
+    if (!editor.isConnected || !editor.isContentEditable || box.querySelector('[data-attachment]')) return 'blocked';
+    // ProseMirror renders the prediction and its shortcut inside the editor,
+    // even though neither belongs to the editable document.
+    const prediction=editor.querySelector(predictionSelector);
+    for (const node of editor.querySelectorAll('img:not(.ProseMirror-separator),[contenteditable=false],[data-dictation-transcript]')) {
+      if (!prediction?.contains(node)) return 'blocked';
+    }
+    if (!prediction) return editor.textContent || editor.querySelector('[data-cumberbatch]') ? 'blocked' : 'empty';
+    if (editor.textContent!==prediction.textContent || !prediction.querySelector('.cumberbatch-content').textContent.trim() ||
+        editor.querySelectorAll('[data-cumberbatch]').length!==1) return 'blocked';
+    return 'suggested';
+  }
+  function acceptPrediction() {
+    const {editor}=current;
+    editor.focus();
+    if (conversationId(current)!==thread || composerState()!=='suggested' || busy()) return;
+    // Let the host accept the rich suggestion. Tab never submits the chat.
+    editor.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',code:'Tab',keyCode:9,cancelable:true,bubbles:true}));
+    if (editor.querySelector(predictionSelector))
+      notify(tr('未能采纳建议，请在输入框中按 Tab 键。','Could not accept the suggestion. Press Tab in the composer.'));
+    renderNext();
   }
   function busy() {
     return !!current.box.querySelector('button[aria-label="停止"],button[aria-label="Stop"],button[aria-label="Stop generating"]');
@@ -168,9 +191,11 @@ export function quickTools({insightsPanel,prefs,getTools,save,version,repoMenu,m
     if (!e.isTrusted || isPreview()) return;
     closeMenu();hide(tip);
     if (pending) return stopNext();
-    if (!thread || conversationId(current)!==thread || !scope || !nextTurn || busy())
+    const state=composerState();
+    if (!thread || conversationId(current)!==thread || busy() || (state!=='suggested' && (!scope || !nextTurn)))
       return notify(tr('请等当前对话收到完整回复后再试','Wait for a completed reply in this chat.'));
-    if (!emptyComposer()) return notify(tr('输入框已有内容，请先保存或清空草稿','Save or clear the current draft first.'));
+    if (state==='suggested') return acceptPrediction();
+    if (state==='blocked') return notify(tr('输入框中已有内容，请先保存或清空草稿。','Save or clear your current draft first.'));
     const events=new AbortController();
     pending={id:crypto.randomUUID(),scope,turn:nextTurn,language:tr('zh-CN','en'),editor:current.editor,
       events,started:Date.now(),start:true};
@@ -187,7 +212,7 @@ export function quickTools({insightsPanel,prefs,getTools,save,version,repoMenu,m
     if (!pending) return;
     if (!mounted || local?.scope!==pending.scope || local.nextTurn!==pending.turn || current.editor!==pending.editor ||
         local.thread!==thread || conversationId(current)!==thread || !current.box.getClientRects().length ||
-        !emptyComposer() || busy() || document.hidden) return stopNext();
+        composerState()!=='empty' || busy() || document.hidden) return stopNext();
     const reply=local.suggestion;
     if (Date.now()-pending.started>70000) {
       stopNext();
@@ -374,12 +399,14 @@ export function quickTools({insightsPanel,prefs,getTools,save,version,repoMenu,m
   }
   // Translate only known home placeholders. Never replace a React text node,
   // a user-defined project name, or the name of a remote device.
+  const syncMenus=homeMenus(host,tr);
   let homeFooter;
   function syncCaptions(footer=homeFooter) {
     if (homeFooter && homeFooter!==footer) {
       for (const el of homeFooter.querySelectorAll('[data-codex-caption]')) el.removeAttribute('data-codex-caption');
     }
     homeFooter=footer;
+    syncMenus(footer);
     if (!footer) return;
     for (const el of footer.querySelectorAll('[data-composer-utility-bar-scroll-area] button [data-tooltip-overflow-target]')) {
       const button=el.closest('button'), label=el.textContent.trim();
@@ -449,11 +476,11 @@ export function quickTools({insightsPanel,prefs,getTools,save,version,repoMenu,m
     syncAppearance();
     const home=!thread && found.box.closest('[data-codex-composer-root][data-composer-placement=home]');
     const footer=home && home.querySelector('[data-composer-utility-rail][data-composer-rail-placement=above] [data-composer-footer-responsive]:has(> [data-composer-utility-bar-scroll-area])');
-    syncCaptions(footer);
     host.toggleAttribute('data-home',!!footer);
     if (footer) {
       if (host.parentElement!==footer) footer.append(host);
     } else if (host.nextElementSibling!==found.box) found.box.before(host);
+    syncCaptions(footer);
     const matches=thread ? data?.thread===thread : found.projectId && data?.thread===null && found.projectId===data.projectId;
     const local=matches ? data : null;
     if (scope!==local?.scope) {
@@ -465,6 +492,7 @@ export function quickTools({insightsPanel,prefs,getTools,save,version,repoMenu,m
     available=local?.available;
     nextTurn=local?.nextTurn;
     syncNext(local,mounted);
+    renderNext();
     sideScope=local?.sideScope;
     if (session && !isPreview() && (!available || sideScope!==session.scope)) parkSide();
     if (!session) restoreSide();

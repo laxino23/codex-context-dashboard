@@ -74,6 +74,35 @@ for (const language of ['zh-CN','en']) {
         check(tools.parentNode===native.parentNode && rect(tools).x>=rect(native).right,'home row');
         check(caption.dataset.codexCaption===(zh?undefined:'This computer'),'device translation');
         check(project.textContent==='Project','project name');
+        const locationButton=caption.closest('button');
+        const portal=document.createElement('div');
+        document.body.append(portal);
+        portal.innerHTML='<div role="menu" id="where"><div><input placeholder="工作位置"></div>'+
+          '<div role="menuitem" aria-haspopup="menu" aria-expanded="true" aria-controls="cloud">'+
+          '<div data-menu-row-content><span>云端</span></div></div></div>'+
+          '<div role="menu" id="cloud"><div data-menu-row-content><span>创建环境</span></div></div>'+
+          '<div role="dialog" id="projects"><div><input placeholder="Search projects"></div>'+
+          '<div cmdk-list-sizer><div><div role="option"><span class="truncate">New project</span></div></div>'+
+          '<div><button><span class="truncate">New project</span></button></div></div></div>'+
+          '<div role="menu" id="unrelated"></div>';
+        const where=portal.querySelector('#where'), projects=portal.querySelector('#projects');
+        locationButton.setAttribute('aria-controls','where');
+        locationButton.setAttribute('aria-expanded','true');
+        await wait();
+        check(where.dataset.codexPicker==='location' && portal.querySelector('#cloud').dataset.codexPicker==='submenu','location menu');
+        check(where.querySelector('input').placeholder===(zh?'工作位置':'Work in'),'location placeholder');
+        check(where.querySelector('span').dataset.codexCaption===(zh?undefined:'Cloud'),'cloud caption');
+        check(getComputedStyle(where).borderRadius===getComputedStyle(q.querySelector('#repository')).borderRadius,'menu corner radius');
+        check(!portal.querySelector('#unrelated').dataset.codexPicker,'unrelated popup');
+        locationButton.setAttribute('aria-expanded','false');
+        project.setAttribute('aria-controls','projects');
+        project.setAttribute('aria-expanded','true');
+        await wait();
+        check(!where.dataset.codexPicker && where.querySelector('input').placeholder==='工作位置','restore on close');
+        check(projects.dataset.codexPicker==='project' && projects.querySelector('input').placeholder===(zh?'搜索项目':'Search projects'),'project menu');
+        check(!projects.querySelector('[role=option] span').dataset.codexCaption,'project named New project');
+        check(projects.querySelector('button span').dataset.codexCaption===(zh?'新建项目':undefined),'project action');
+        check(getComputedStyle(projects.querySelector('[role=option]')).minHeight==='34px','menu row height');
         for (const width of [280,350,460,640,736]) {
           main.style.width=width+'px';
           check(q.querySelector('nav').scrollWidth<=tools.clientWidth,'tools overflow '+width);
@@ -83,6 +112,8 @@ for (const language of ['zh-CN','en']) {
         props.threadId=crypto.randomUUID();
         api.status();
         check(tools.nextElementSibling===box && !caption.hasAttribute('data-codex-caption'),'existing chat');
+        check(!portal.querySelector('[data-codex-picker],[data-codex-caption]') && projects.querySelector('input').placeholder==='Search projects','restore on navigation');
+        portal.remove();
         check(getComputedStyle(main.firstElementChild).marginBottom==='-20px','native style restored');
         api.update({groups:${JSON.stringify(groups)},speed:{conversationId:props.threadId,
           tokens:{measuredRequests:1,totalTokens:527980},cache:{hitRate:.94},turns:[]}});
@@ -121,6 +152,35 @@ for (const language of ['zh-CN','en']) {
         check(order()==='git,usage,next,prompts' && !q.querySelector('#usage').hidden,'reset tools');
         check(tools.dataset.theme==='light' && !tools.style.getPropertyValue('--pulse-bar-git'),'reset theme');
         check(box.firstElementChild.textContent==='Draft','draft intact');
+        const editor=box.firstElementChild, next=q.querySelector('#next');
+        const local={thread:props.threadId,scope:crypto.randomUUID(),nextTurn:crypto.randomUUID()};
+        api.update({local});api.status();
+        const pressNext=()=>next.onclick({isTrusted:true});
+        const keys=[];
+        editor.onkeydown=e=>{
+          keys.push(e.key);
+          if (e.key==='Tab') editor.textContent=editor.querySelector('.cumberbatch-content').textContent;
+        };
+        const suggest=()=>editor.innerHTML='<p><span class="ProseMirror-widget" data-cumberbatch contenteditable="false" inert aria-hidden="true">'+
+          '<span class="cumberbatch-content">Suggestion</span><kbd>Tab</kbd></span><img class="ProseMirror-separator"><br class="ProseMirror-trailingBreak"></p>';
+        suggest();api.status();
+        check(next.title.includes(zh?'灰色建议':'suggested message'),'suggestion tooltip');
+        next.click();
+        check(!keys.length,'ignore untrusted click');
+        pressNext();
+        check(!api.status().next && keys.join()==='Tab' && editor.textContent==='Suggestion','accept only');
+        pressNext();
+        check(!api.status().next && editor.textContent==='Suggestion','protect accepted draft');
+        suggest();editor.prepend('Draft');pressNext();
+        check(!api.status().next && editor.textContent.startsWith('Draft'),'mixed draft');
+        suggest();editor.dataset.attachment='';pressNext();delete editor.dataset.attachment;
+        check(!api.status().next && keys.length===1,'attachment');
+        editor.innerHTML='<p><br class="ProseMirror-trailingBreak"></p>';pressNext();
+        const request=api.status().next;
+        check(request.start && request.language===(zh?'zh-CN':'en'),'empty composer starts generation');
+        suggest();
+        api.update({local:{...local,suggestion:{id:request.id,draft:'Late answer'}}});
+        check(!api.status().next && editor.textContent==='SuggestionTab' && keys.length===1,'late result leaves suggestion alone');
         api.dispose();
         check(project.isConnected && !tools.isConnected,'clean disposal');
         document.body.replaceChildren('passed');

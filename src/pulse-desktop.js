@@ -28,7 +28,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
   }
   const style = document.createElement('style');
   style.id = 'codex-pulse-layout';
-  style.textContent = `
+  style.textContent = factories.pickerCss + `
     /* The floating summary shifts both columns by half its reserved width.
        Spend the empty right margin first, preserving native clearance on narrow panes. */
     [data-codex-composer-reference-drop-target]:has([data-summary-panel-variant])
@@ -71,7 +71,11 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     }
     [data-composer-placement=home] [data-composer-utility-bar-scroll-area]:has(~ [data-codex-quick]) > div {gap:2px}
     [data-composer-placement=home] [data-composer-utility-bar-scroll-area]:has(~ [data-codex-quick]) button {
-      height:26px;min-height:0;color:var(--tools-ink);font-size:12px;font-weight:500;border-radius:var(--tools-radius,12px)
+      height:26px;min-height:0;color:var(--tools-ink);font-size:12px;font-weight:550;border-radius:var(--tools-radius,99px)
+    }
+    [data-composer-placement=home] [data-composer-utility-bar-scroll-area]:has(~ [data-codex-quick]) button[aria-haspopup]:is(:hover,[aria-expanded=true]) {
+      background:color-mix(in srgb,var(--tools-ink) 14%,transparent)!important;
+      box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tools-ink) 46%,transparent)
     }
     [data-composer-placement=home] [data-composer-utility-bar-scroll-area]:has(~ [data-codex-quick]) button :is(svg,[data-tooltip-overflow-target]) {
       color:var(--tools-ink);font-size:12px
@@ -270,7 +274,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     if (e.source === window && e.origin === location.origin && e.data?.type === 'mcp-notification' &&
       ['account/rateLimits/updated','turn/completed'].includes(e.data.method)) refresh = true;
   };
-  const quick=factories.quickTools({insightsPanel:factories.insightsPanel, prefs, getTools:surface.quickPreferences,
+  const quick=factories.quickTools({homeMenus:factories.homeMenus,insightsPanel:factories.insightsPanel, prefs, getTools:surface.quickPreferences,
     save:host.setPreferences, version, repoMenu:factories.repoMenu,markup:setMarkup,commands:factories.commands,css:factories.quickCss,conversationId,identity,getLanguage:()=>prefs.language});
   let missingRow, misses=0, retryAfter=0;
   function stripReady(row) {
