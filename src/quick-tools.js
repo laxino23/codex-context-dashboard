@@ -1,4 +1,4 @@
-export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,repoMenu,markup,commands,css,conversationId,identity,getLanguage=()=>'zh-CN'}) {
+export function quickTools({editorView,homeMenus,insightsPanel,prefs,getTools,save,version,repoMenu,markup,commands,css,conversationId,identity,getLanguage=()=>'zh-CN'}) {
   const tr=(zh,en)=>getLanguage().startsWith('zh')?zh:en;
   const promptsFor=(thread,repo)=>commands(thread,repo,tr('zh-CN','en'));
   const host=document.createElement('div');
@@ -175,9 +175,11 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
   const note=add(footer,'small');
   const send=add(footer,'button');
   const isPreview=()=>!!current?.box.dataset.previewId;
-  let nextTurn,pending;
+  let nextTurn,nextScope;
+  const drafts=new Map();
   const predictionSelector='[data-cumberbatch][inert][aria-hidden=true]:has(> .cumberbatch-content)';
   function renderNext() {
+    const pending=drafts.has(thread);
     const title=pending ? tr('正在生成草稿，点击取消','Drafting a follow-up. Click to cancel.') :
       current?.editor.querySelector(predictionSelector) ?
         tr('将灰色建议填入输入框，可编辑后发送。不额外消耗额度。','Use the suggested message as an editable draft. No extra quota used.') :
@@ -188,11 +190,8 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
     nextButton.setAttribute('aria-label',title);
     nextButton.setAttribute('aria-busy',String(!!pending));
   }
-  function stopNext() {
-    if (!pending) return;
-    pending.events.abort();
-    pending=null;
-    renderNext();
+  function stopNext(owner=thread) {
+    if (drafts.delete(owner) && owner===thread) renderNext();
   }
   function composerState() {
     const {editor,box}=current;
@@ -224,37 +223,59 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
   nextButton.onclick=e=>{
     if (!e.isTrusted || isPreview()) return;
     closeMenu();hide(tip);
-    if (pending) return stopNext();
+    if (conversationId(current)!==thread) return;
+    if (drafts.has(thread)) return stopNext();
     const state=composerState();
-    if (!thread || conversationId(current)!==thread || busy() || (state!=='suggested' && (!scope || !nextTurn)))
+    if (!thread || busy() || (state!=='suggested' && (!nextScope || !nextTurn)))
       return notify(tr('请等当前对话收到完整回复后再试','Wait for a completed reply in this chat.'));
     if (state==='suggested') return acceptPrediction();
     if (state==='blocked') return notify(tr('输入框中已有内容，请先保存或清空草稿。','Save or clear your current draft first.'));
-    const events=new AbortController();
-    pending={id:crypto.randomUUID(),scope,turn:nextTurn,language:tr('zh-CN','en'),editor:current.editor,
-      events,started:Date.now(),start:true};
-    for (const type of ['beforeinput','compositionstart','input']) current.editor.addEventListener(type,stopNext,{signal:events.signal});
+    drafts.set(thread,{id:crypto.randomUUID(),scope:nextScope,turn:nextTurn,language:tr('zh-CN','en'),start:true});
     renderNext();
   };
-  function nextPacket() {
-    if (!pending) return null;
-    const {id,scope,turn,language,start}=pending;
-    pending.start=false;
-    return {id,scope,turn,language,start};
-  }
-  function syncNext(local,mounted=true) {
-    if (!pending) return;
-    if (!mounted || local?.scope!==pending.scope || local.nextTurn!==pending.turn || current.editor!==pending.editor ||
-        local.thread!==thread || conversationId(current)!==thread || !current.box.getClientRects().length ||
-        composerState()!=='empty' || busy() || document.hidden) return stopNext();
-    const reply=local.suggestion;
-    if (Date.now()-pending.started>70000) {
-      stopNext();
-      return notify(tr('生成超时，请重试','Generation timed out. Try again.'));
+  function nextPackets(mounted) {
+    const packets={next:null,parkedNext:[]};
+    // No RPC runs during a mount gap. Don't consume a click until it can be sent.
+    if (mounted) for (const [owner,request] of drafts) {
+      if (owner===thread) packets.next={...request};
+      else packets.parkedNext.push({...request});
+      request.start=false;
     }
+    return packets;
+  }
+  // Only a fresh service reply can authorize a write after navigation.
+  function syncNext(local) {
+    const pending=drafts.get(thread);
+    if (!pending || local.thread!==thread || conversationId(current)!==thread ||
+        !current.box.getClientRects().length || !current.editor.isConnected) return;
+    if (local.nextScope!==pending.scope || local.nextTurn!==pending.turn ||
+        composerState()!=='empty' || busy()) return stopNext();
+    const reply=local.suggestion;
     if (reply?.id!==pending.id || reply.pending) return;
+    if (!reply.draft) {
+      stopNext();
+      return notify(tr('未能生成提示词，请检查 Codex 登录状态和剩余额度。','Generation failed. Check Codex sign-in and quota, then retry.'));
+    }
+    // A native transaction updates the draft without focusing a background window.
+    try {
+      const view=editorView(current.editor);
+      const transaction=view?.state?.tr;
+      if (typeof transaction?.insertText==='function') {
+        const doc=view.state.doc;
+        if (!view.editable || view.composing || doc.childCount!==1 || doc.firstChild?.content?.size!==0) return stopNext();
+        view.dispatch(transaction.insertText(reply.draft));
+        if (current.editor.textContent===reply.draft) {
+          stopNext();
+          if (!document.hidden && document.hasFocus() && root.activeElement===nextButton) current.editor.focus();
+          return;
+        }
+      }
+    } catch {
+      // A host editor upgrade must not disconnect the dashboard.
+    }
+    if (conversationId(current)!==thread || composerState()!=='empty' || busy()) return stopNext();
+    if (document.hidden || !document.hasFocus()) return;
     stopNext();
-    if (!reply.draft) return notify(tr('未能生成提示词，请检查 Codex 登录状态和剩余额度。','Generation failed. Check Codex sign-in and quota, then retry.'));
     stage(reply.draft);
   }
   function renderSideLabels() {
@@ -404,6 +425,12 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
     getScope:()=>scope,getThread:()=>conversationId(current)===thread?thread:null});
   const dashboard=insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu});
   const events=new AbortController();
+  for (const type of ['beforeinput','compositionstart','input']) document.addEventListener(type,e=>{
+    if (!drafts.size) return;
+    const box=e.target.closest?.('[class*="ComposerLayoutRoot"]');
+    if (box && box.querySelector('.ProseMirror,[contenteditable=true],textarea')?.contains(e.target))
+      stopNext(conversationId({box}));
+  },{capture:true,signal:events.signal});
   document.addEventListener('pointerdown',e=>{
     if (!e.composedPath().includes(host)) closeMenu();
   },{capture:true,signal:events.signal});
@@ -490,14 +517,14 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
       if (split) visible[split].dataset.split='';
     }
     host.toggleAttribute('data-empty',!visible.length);
-    if (nextButton.hidden && pending) stopNext();
+    if (nextButton.hidden) drafts.clear();
     if (prompts.hidden || git.hidden) closeMenu();
     if (usage.hidden) dashboard.close();
   }
   function mount(found,theme,data,mounted=true) {
     const id=conversationId(found);
     if (!found || thread!==id || current?.box!==found.box || current?.projectId!==found.projectId) {
-      stopNext();closeMenu();parkSide();hide(tip);
+      closeMenu();parkSide();hide(tip);
       dashboard.close();
       host.remove();
     }
@@ -530,7 +557,7 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
     }
     available=local?.available;
     nextTurn=local?.nextTurn;
-    syncNext(local,mounted);
+    nextScope=local?.nextScope;
     renderNext();
     sideScope=local?.sideScope;
     if (session && !isPreview() && (!available || sideScope!==session.scope)) parkSide();
@@ -561,11 +588,11 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
     const action=repositories.take();
     return action && action.scope===scope ? action : null;
   }
-  return {mount,syncLanguage,syncTools,takeAction,updateNotice,syncUpdate,nextPacket,syncNext,parked:()=>Array.from(parked.values(),packet),
-    canReload:()=>!session && !parked.size && !pending && !dashboard.isOpen() && !opened(menu) && !repositories.isOpen(),
+  return {mount,syncLanguage,syncTools,takeAction,updateNotice,syncUpdate,nextPackets,syncNext,parked:()=>Array.from(parked.values(),packet),
+    canReload:()=>!session && !parked.size && !drafts.size && !dashboard.isOpen() && !opened(menu) && !repositories.isOpen(),
     query:dashboard.query,receive:dashboard.receive,dispose(){
       syncCaptions(null);
       appearance.disconnect();
-      dashboard.close();clearTimeout(timer);events.abort();stopNext();closeMenu();closeSide();parked.clear();host.remove();
+      dashboard.close();clearTimeout(timer);events.abort();drafts.clear();closeMenu();closeSide();parked.clear();host.remove();
     }};
 }

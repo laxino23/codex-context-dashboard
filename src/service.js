@@ -12,7 +12,7 @@ import { AgyMetricsAdapter, mapQuotaGroups } from './agy-adapter.js';
 
 import { repositoryLookup } from './repository.js';
 import { activeDirectory, activeSession, projectDirectory, SideChats } from './local-tools.js';
-import { NextPrompt } from './next-prompt.js';
+import { NextPrompts } from './next-prompt.js';
 import { readFileSync } from 'node:fs';
 import { updater } from './updates.js';
 
@@ -26,14 +26,13 @@ export async function start(release) {
   const store = new QuotaStore();
   const monitor = new SessionMonitor();
   const side = new SideChats(thread => activeDirectory(monitor,thread));
-  const next = new NextPrompt();
+  const next = new NextPrompts(thread => activeSession(monitor,thread));
   const adapter = new AgyMetricsAdapter({monitor});
   const prefs = new PrefsStore();
   const preferences = () => ({...prefs.get(), usageScope:'local', barPlacement:'inline', quotaMount:'bar', liveSessions:false, barVisualStyleGuideDismissed:true});
   const getBundleCode = () => buildPulseBundle(version, preferences());
   let last, workspace;
   function clearWorkspace() {
-    next.close();
     last = workspace = null;
   }
   const onRpc = (_type, status) => {
@@ -57,6 +56,7 @@ export async function start(release) {
     }
     const cwd=activeDirectory(monitor,status.thread);
     const chat=side.poll(status.thread,cwd,status.side,status.parked);
+    const draft=next.poll(status.thread,status.next,status.parkedNext);
     if (!status.thread) {
       clearWorkspace();
       const {projectId}=status;
@@ -69,17 +69,14 @@ export async function start(release) {
       workspace={thread:status.thread,cwd,scope:randomUUID()};
     }
     const {scope}=workspace;
-    const entry=activeSession(monitor,status.thread);
-    const nextTurn=entry?.parsed.finalReply?.turn ?? null;
-    const suggestion=next.poll(entry,scope,status.next);
     const action=status.action?.thread===status.thread && status.action.scope===scope ? status.action : null;
-    const local={thread:status.thread,available:!!cwd,scope,nextTurn,suggestion,...readRepo(cwd,action,status.language),...chat};
+    const local={thread:status.thread,available:!!cwd,scope,...draft,...readRepo(cwd,action,status.language),...chat};
     return {...metrics,local,insights};
   };
   const previewOnly = args.includes('--preview-only');
   const cdp = previewOnly ? null : new CdpClient({
     port: portArg('--port', 9222), version, getBundleCode, onRpc, onRendered:updates?.tick, onMissingComposer:clearWorkspace,
-    onUnmount:()=>{ clearWorkspace(); side.close(); },
+    onUnmount:()=>{ clearWorkspace(); side.close(); next.close(); },
     onStatusChange: s => console.log('[quota]',new Date().toISOString(),
       s.connected ? (s.mounted ? 'Mounted' : 'Waiting for composer') : s.lastError),
   });

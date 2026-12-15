@@ -8,7 +8,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { SessionMonitor, readFinalReply } from '../src/session-parser.js';
 import { activeSession } from '../src/local-tools.js';
-import { draftNext, NextPrompt } from '../src/next-prompt.js';
+import { draftNext, NextPrompt, NextPrompts } from '../src/next-prompt.js';
 
 function fixture(t) {
   const sessionsDir=fs.mkdtempSync(path.join(os.tmpdir(),'dashboard-log-'));
@@ -124,4 +124,47 @@ test('drafts use isolated read-only stdin, preserve the ending and reject comman
   assert.doesNotMatch(input,/middle|metadata/);
   for (output of ['/compact','two\nlines','x'.repeat(601)]) await assert.rejects(run('zh-CN'),/Invalid draft/);
   assert.match(input,/Simplified Chinese/);
+});
+
+test('Next survives immediate navigation and isolates background results by chat and turn',async t=>{
+  const a=fixture(t), b=fixture(t);
+  const entries=new Map([['A',a.read()],['B',b.read()]]);
+  const calls=[];
+  const pool=new NextPrompts(thread=>entries.get(thread),(text,language,signal)=>
+    new Promise(resolve=>calls.push({signal,resolve})));
+  const first={...a.request,scope:pool.poll('A').nextScope};
+  const second={...b.request,scope:pool.poll('B',null,[first]).nextScope};
+  const check={...first,start:false};
+  assert.equal(calls.length,1);
+  assert.equal(pool.poll('B',second,[check]).suggestion.pending,true);
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].signal.aborted,false);
+  calls[0].resolve('Only A');
+  await settle();
+  assert.equal(pool.poll(null,null,[check,second]).suggestion,undefined);
+  assert.equal(pool.poll('B',second,[check]).suggestion.pending,true);
+  assert.deepEqual(pool.poll('A',check,[second]).suggestion,{id:first.id,draft:'Only A'});
+  assert.equal(calls.length,2);
+  pool.poll('A',null,[second]);
+  assert.equal(calls[1].signal.aborted,false);
+  b.append('task_started','new');
+  entries.set('B',b.read());
+  assert.equal(pool.poll('B',second).suggestion,null);
+  assert.equal(calls[1].signal.aborted,true);
+  pool.poll('A',{...first,id:randomUUID(),scope:pool.poll('A').nextScope});
+  pool.close();
+  assert.equal(calls[2].signal.aborted,true);
+  assert.equal(pool.poll('A',check).suggestion,null);
+});
+
+test('a parked click cannot launch for a changed project or an unrelated scope',t=>{
+  const a=fixture(t);
+  const entry=a.read();
+  let calls=0;
+  const pool=new NextPrompts(()=>entry,async()=>{calls++;return 'wrong';});
+  const first={...a.request,scope:pool.poll('A').nextScope};
+  entry.parsed.cwd='/changed';
+  pool.poll(null,null,[first]);
+  pool.poll('B',first);
+  assert.equal(calls,0);
 });

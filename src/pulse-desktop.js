@@ -3,12 +3,25 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
   window.__codexQuota?.dispose();
   window.__agPulseDispose?.();
   const valid = value => typeof value === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
-  function identity(el) {
+  function currentFiber(el) {
     let fiber = el?.[Object.keys(el || {}).find(key => key.startsWith('__reactFiber'))];
     // A reused React host node may point to the prior render after switching tabs.
     let top = fiber;
     while (top?.return) top = top.return;
     if (fiber?.alternate && top?.stateNode?.current === top?.alternate) fiber = fiber.alternate;
+    return fiber;
+  }
+  function editorView(editor) {
+    // The ProseMirror node can be a plain DOM child of the React host.
+    let fiber;
+    for (let el=editor; el && !fiber; el=el.parentElement) fiber=currentFiber(el);
+    for (let depth=0; fiber && depth<55; depth++,fiber=fiber.return) {
+      const view=fiber.memoizedProps?.composerController?.view;
+      if (view?.dom===editor && typeof view.dispatch==='function') return view;
+    }
+  }
+  function identity(el) {
+    let fiber=currentFiber(el);
     let thread, turn, project, hostId;
     for (let depth = 0; fiber && depth < 55; depth++, fiber = fiber.return) {
       const props = fiber.memoizedProps;
@@ -274,7 +287,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     if (e.source === window && e.origin === location.origin && e.data?.type === 'mcp-notification' &&
       ['account/rateLimits/updated','turn/completed'].includes(e.data.method)) refresh = true;
   };
-  const quick=factories.quickTools({homeMenus:factories.homeMenus,insightsPanel:factories.insightsPanel, prefs, getTools:surface.quickPreferences,
+  const quick=factories.quickTools({editorView,homeMenus:factories.homeMenus,insightsPanel:factories.insightsPanel, prefs, getTools:surface.quickPreferences,
     save:host.setPreferences, version, repoMenu:factories.repoMenu,markup:setMarkup,commands:factories.commands,css:factories.quickCss,conversationId,identity,getLanguage:()=>prefs.language});
   let missingRow, misses=0, retryAfter=0;
   function stripReady(row) {
@@ -303,7 +316,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     const side=quick.mount(found,theme(),snapshot?.local,mounted);
     const canReload = mounted && quick.canReload() &&
       !row.querySelector('[data-ag-pulse-bar]')?.shadowRoot?.querySelector('#pulse-settings-dialog[data-open]');
-    const result = { canReload, updateNotice:quick.updateNotice(canReload), insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), next:quick.nextPacket(), side, parked:mounted ? quick.parked() : [], version, mounted, thread:conversationId(found), projectId:found?.projectId, refresh, changes };
+    const result = { canReload, updateNotice:quick.updateNotice(canReload), insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), ...quick.nextPackets(mounted), side, parked:mounted ? quick.parked() : [], version, mounted, thread:conversationId(found), projectId:found?.projectId, refresh, changes };
     refresh = false;
     changes = {};
     return result;
@@ -331,7 +344,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     const initial = !snapshot || snapshot.speed?.conversationId !== value.speed?.conversationId;
     snapshot = value;
     if (value.dashboardUpdate) quick.syncUpdate(value.dashboardUpdate.phase);
-    if (value.local?.suggestion) quick.syncNext(value.local);
+    if (value.local) quick.syncNext(value.local);
     if (value.insights) quick.receive(value.insights);
     if (initial) surface.metricsReady?.();
   }, dispose };

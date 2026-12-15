@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { runReadOnly } from './local-tools.js';
 import { readFinalReply } from './session-parser.js';
 
@@ -29,7 +30,7 @@ export async function draftNext(reply,language,signal,launch) {
   }
 }
 
-// One foreground request. A poll can observe a job but only a fresh click starts one.
+// One request per chat. Only a fresh click starts a generation.
 export class NextPrompt {
   constructor(generate=draftNext) { this.generate=generate; }
   close() {
@@ -63,5 +64,49 @@ export class NextPrompt {
     } catch {
       if (state===this.active) state.result={id,error:true};
     }
+  }
+}
+
+// Keep a separate scope for Next. Git actions still require the current workspace.
+export class NextPrompts {
+  constructor(entryFor,generate) {
+    this.entryFor=entryFor;
+    this.generate=generate;
+    this.slots=new Map();
+  }
+  close() {
+    for (const slot of this.slots.values()) slot.job.close();
+    this.slots.clear();
+  }
+  poll(thread,request,parked=[]) {
+    const hidden=new Map();
+    if (Array.isArray(parked)) {
+      for (const item of parked) if (item?.scope) hidden.set(item.scope,item);
+    }
+    for (const [owner,slot] of this.slots) {
+      if (owner===thread) continue;
+      const packet=hidden.get(slot.scope);
+      // A click can first reach the service after the user has already left.
+      const entry=packet && this.entryFor(owner);
+      if (entry && entry.parsed.cwd===slot.cwd && entry.parsed.finalReply?.turn===slot.turn) {
+        slot.job.poll(entry,slot.scope,packet);
+      } else {
+        slot.job.close();
+        this.slots.delete(owner);
+      }
+    }
+    if (!thread) return {};
+    const entry=this.entryFor(thread);
+    const turn=entry?.parsed.finalReply?.turn;
+    const cwd=entry?.parsed.cwd;
+    let slot=this.slots.get(thread);
+    if (!turn || !slot || slot.turn!==turn || slot.cwd!==cwd) {
+      slot?.job.close();
+      this.slots.delete(thread);
+      if (!turn) return {nextTurn:null,nextScope:null,suggestion:null};
+      slot={cwd,turn,scope:randomUUID(),job:new NextPrompt(this.generate)};
+      this.slots.set(thread,slot);
+    }
+    return {nextTurn:turn,nextScope:slot.scope,suggestion:slot.job.poll(entry,slot.scope,request)};
   }
 }

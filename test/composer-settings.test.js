@@ -186,7 +186,7 @@ for (const language of ['zh-CN','en']) {
         check(tools.dataset.theme==='light' && !tools.style.getPropertyValue('--pulse-bar-git'),'reset theme');
         check(box.firstElementChild.textContent==='Draft','draft intact');
         const editor=box.firstElementChild, next=q.querySelector('#next');
-        const local={thread:props.threadId,scope:crypto.randomUUID(),nextTurn:crypto.randomUUID()};
+        const local={thread:props.threadId,scope:crypto.randomUUID(),nextScope:crypto.randomUUID(),nextTurn:crypto.randomUUID()};
         api.update({local});api.status();
         const pressNext=()=>next.onclick({isTrusted:true});
         const keys=[];
