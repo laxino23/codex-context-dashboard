@@ -109,3 +109,13 @@ node scripts/sync-agy-renderer.mjs --version X.Y.Z --receipt /path/to/receipt.js
 ```
 
 The default is a dry run. Apply updates the checkout after checking hashes and building the adapter. Review the diff, confirm the upstream license, and run the tests before committing. The script uses the existing MIT notice. A renderer change requires an installer upgrade because the signed hot updater retains the installed vendor files.
+
+### Installing a signed renderer upgrade
+
+For an installation with updates already enabled, first sync the accepted AGY renderer into the checkout, review the changes, and commit them with the dashboard publisher's SSH signing key. The checkout must contain the installed revision in its history. From the clean main checkout, run the explicit installer when ready to restart the dashboard service.
+
+```sh
+bash scripts/upgrade-renderer.command
+```
+
+The installer verifies the signed commit and renderer version, checks the staged files and bundle, then restarts the service. It keeps the previous installation in the printed backup directory and restores it if the dashboard fails to mount. The existing Dock launcher and preferences are preserved. Automatic updates continue to require unchanged renderer hashes.

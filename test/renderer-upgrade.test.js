@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { verifyUpgrade } from '../scripts/prepare-renderer-upgrade.mjs';
+import { saveRelease } from '../src/release.js';
+
+test('renderer upgrade requires a signed descendant and a newer renderer',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'renderer-upgrade-test-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const repo=path.join(dir,'repo'), root=path.join(dir,'installed'), key=path.join(dir,'key');
+  fs.mkdirSync(path.join(repo,'src'),{recursive:true});
+  fs.mkdirSync(path.join(root,'src'),{recursive:true});
+  fs.mkdirSync(path.join(root,'.updates'));
+  const git=(...args)=>execFileSync('/usr/bin/git',args,{cwd:repo,encoding:'utf8',stdio:'pipe'}).trim();
+  git('init','-q'); git('config','user.name','Test'); git('config','user.email','test@example.invalid');
+  execFileSync('/usr/bin/ssh-keygen',['-q','-t','ed25519','-N','','-f',key]);
+  git('config','gpg.format','ssh'); git('config','user.signingkey',key);
+  const file=path.join(repo,'src/pulse-bundle.js');
+  fs.writeFileSync(file,"'vendor/agy-"+"1.0.33/theme.cjs'");
+  fs.copyFileSync(file,path.join(root,'src/pulse-bundle.js'));
+  git('add','.'); git('commit','-S','-qm','base');
+  const base=git('rev-parse','HEAD');
+  saveRelease(root,{base,active:base});
+  const pub=fs.readFileSync(key+'.pub','utf8').trim();
+  fs.writeFileSync(file,"'vendor/agy-1.0.34/theme.cjs'");
+  await assert.rejects(verifyUpgrade(repo,root,path.join(dir,'dirty'),pub),/clean signed/);
+  git('commit','-S','-a','-m','new renderer','-q');
+  assert.equal(await verifyUpgrade(repo,root,path.join(dir,'allowed'),pub),git('rev-parse','HEAD'));
+  await assert.rejects(verifyUpgrade(repo,root,path.join(dir,'wrong'),'ssh-ed25519 invalid'));
+  fs.writeFileSync(file,"'vendor/agy-1.0.32/theme.cjs'");
+  git('commit','-S','-a','-m','downgrade','-q');
+  await assert.rejects(verifyUpgrade(repo,root,path.join(dir,'older'),pub),/newer renderer/);
+  saveRelease(root,{base,active:base,pending:git('rev-parse','HEAD')});
+  await assert.rejects(verifyUpgrade(repo,root,path.join(dir,'pending'),pub),/pending trial/);
+});

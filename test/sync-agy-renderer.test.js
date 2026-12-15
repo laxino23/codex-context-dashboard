@@ -8,6 +8,10 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const current=/vendor\/agy-(\d+\.\d+\.\d+)\//.exec(fs.readFileSync(path.join(root,'src/pulse-bundle.js'),'utf8'))[1];
+const parts=current.split('.').map(Number);
+const next=[parts[0],parts[1],parts[2]+1].join('.');
+const older=parts[2]>0 ? [parts[0],parts[1],parts[2]-1].join('.') : '0.0.0';
 const names=['i18n.cjs','inline-widget.cjs','theme.cjs','usage-ui.cjs'];
 function fixture(t,version) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'renderer-test-'));
@@ -21,7 +25,7 @@ function fixture(t,version) {
   fs.writeFileSync(path.join(plugin,'plugin.json'),JSON.stringify({name:'antigravity-pulse',version}));
   const files={};
   for (const name of names) {
-    const data=fs.readFileSync(path.join(root,'vendor/agy-1.0.33',name));
+    const data=fs.readFileSync(path.join(root,'vendor/agy-'+current,name));
     fs.writeFileSync(path.join(plugin,'compat',name),data);
     files[name]=createHash('sha256').update(data).digest('hex');
   }
@@ -36,19 +40,19 @@ function fixture(t,version) {
   return {repo,plugin,files,save,run,git};
 }
 test('matching renderer is a no-op and verifies installed version and receipt',t=>{
-  const f=fixture(t,'1.0.33');
+  const f=fixture(t,current);
   assert.equal(f.run('--apply').status,0);
-  fs.writeFileSync(path.join(f.plugin,'plugin.json'),JSON.stringify({name:'antigravity-pulse',version:'1.0.34'}));
+  fs.writeFileSync(path.join(f.plugin,'plugin.json'),JSON.stringify({name:'antigravity-pulse',version:next}));
   assert.match(f.run().stderr,/Installed Pulse version/);
-  fs.writeFileSync(path.join(f.plugin,'plugin.json'),JSON.stringify({name:'antigravity-pulse',version:'1.0.33'}));
+  fs.writeFileSync(path.join(f.plugin,'plugin.json'),JSON.stringify({name:'antigravity-pulse',version:current}));
   f.files['theme.cjs']='bad'; f.save();
   assert.match(f.run().stderr,/Receipt hash mismatch/);
 });
 test('downgrades are refused',t=>{
-  assert.match(fixture(t,'1.0.32').run().stderr,/downgrade refused/);
+  assert.match(fixture(t,older).run().stderr,/downgrade refused/);
 });
 test('new renderer applies after preflight and preserves existing license and files',t=>{
-  const f=fixture(t,'1.0.34');
+  const f=fixture(t,next);
   assert.equal(f.run().status,0);
   fs.appendFileSync(path.join(f.repo,'src/pulse-bundle.js'),'\n// local edit\n');
   assert.match(f.run('--apply').stderr,/uncommitted changes/);
@@ -56,9 +60,11 @@ test('new renderer applies after preflight and preserves existing license and fi
   const result=f.run('--apply');
   assert.equal(result.status,0,result.stderr);
   assert.match(result.stderr,/existing MIT notice/);
-  assert.ok(fs.existsSync(path.join(f.repo,'vendor/agy-1.0.33/LICENSE')));
-  assert.deepEqual(fs.readFileSync(path.join(f.repo,'vendor/agy-1.0.34/LICENSE')),
-    fs.readFileSync(path.join(f.repo,'vendor/agy-1.0.33/LICENSE')));
+  const addPreview=execFileSync('/usr/bin/git',['add','--dry-run','vendor/agy-1.0.34'],{cwd:f.repo,encoding:'utf8'});
+  assert.ok(addPreview.includes('vendor/agy-'+next+'/theme.cjs'));
+  assert.ok(fs.existsSync(path.join(f.repo,'vendor/agy-'+current,'LICENSE')));
+  assert.deepEqual(fs.readFileSync(path.join(f.repo,'vendor/agy-'+next,'LICENSE')),
+    fs.readFileSync(path.join(f.repo,'vendor/agy-'+current,'LICENSE')));
   execFileSync('/usr/bin/shasum',['-a','256','-c','vendor.sha256'],{cwd:f.repo,stdio:'pipe'});
-  assert.match(fs.readFileSync(path.join(f.repo,'src/pulse-bundle.js'),'utf8'),/agy-1\.0\.34/);
+  assert.ok(fs.readFileSync(path.join(f.repo,'src/pulse-bundle.js'),'utf8').includes('agy-'+next));
 });
