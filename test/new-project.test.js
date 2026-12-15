@@ -110,7 +110,11 @@ test('composer stays aligned and draft repositories never cross project boundari
         check(root.querySelector('nav').scrollWidth<=width);
       }
       root.querySelector('#prompts').click();
-      const btw=[...root.querySelectorAll('#menu button')].find(btn=>btn.textContent.startsWith('BTW'));
+      const pinned=[...root.querySelectorAll('#menu .item')];
+      const labels=pinned.map(btn=>btn.querySelector('.label').textContent);
+      check(labels.join('|')==='Continue in a new chat|Start fresh from the plan|Open a side chat');
+      check(!/HANDOFF|CLEAN|BTW/.test(root.querySelector('#menu').textContent));
+      const btw=pinned[2];
       btw.click();
       check(root.querySelector('#side:popover-open'));
       root.querySelector('#side header button').click();

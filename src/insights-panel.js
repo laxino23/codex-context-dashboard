@@ -4,7 +4,7 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
   dialog.id='insights';
   dialog.setAttribute('aria-labelledby','insights-title');
   const keys=['overview','sessions','requests','models','health'];
-  const titles=()=>[tr('概览','Overview'),tr('会话','Sessions'),tr('请求','Requests'),tr('模型','Models'),tr('诊断','Health')];
+  const titles=()=>[tr('概览','Overview'),tr('对话','Chats'),tr('请求','Requests'),tr('模型','Models'),tr('诊断','Diagnostics')];
   const name=key=>titles()[keys.indexOf(key)];
   let active='overview', layout=prefs.usageLayout || 'tabs', range='week', session=null;
   const expanded=new Set(prefs.usageExpanded || ['overview','models']);
@@ -43,7 +43,7 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
     usage.querySelector('b').textContent=tr('用量','Usage');
     title.textContent=usage.title;
     exit.setAttribute('aria-label',tr('关闭','Close'));
-    toggle.title=tr('切换页签或滚动布局','Switch between tabs and scrolling');
+    toggle.title=tr('在标签页和滚动视图之间切换','Switch between tabs and scrolling');
     rangePicker.setAttribute('aria-label',tr('统计范围','Date range'));
     rangePicker.replaceChildren();
     for (const [key,text] of [['today',tr('今天','Today')],['week',tr('近 7 天','Last 7 days')],
@@ -51,7 +51,7 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
       add(rangePicker,'option',text).value=key;
     }
     rangePicker.value=range;
-    scope.textContent=tr('本机 · 所有账号的未归档会话','Local · Unarchived chats across accounts')+' · UTC+8';
+    scope.textContent=tr('本机 · 所有账号的未归档对话','Local · Unarchived chats across accounts')+' · UTC+8';
     refresh.textContent=tr('重新检查','Check now');
     if(dialog.open){paint();request();}
   }
@@ -126,7 +126,7 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
   }
   function paint() {
     const scroll=layout==='scroll';
-    toggle.textContent=scroll?tr('布局 · 滚动','Layout · Scroll'):tr('布局 · 页签','Layout · Tabs');
+    toggle.textContent=scroll?tr('布局 · 滚动','Layout · Scroll'):tr('布局 · 标签页','Layout · Tabs');
     tabs.hidden=scroll;
     const top=body.scrollTop;
     const offsets=new Map([...body.querySelectorAll('.grid')].map(grid=>[grid.closest('section').dataset.section,grid.scrollLeft]));
@@ -173,10 +173,10 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
   function overview(box) {
     const s=data.summary;
     const stats=add(box,'div','','stats');
-    for(const [label,value,go] of [['Tokens',compact(s.total),'models'],[tr('会话数','Sessions'),qty(s.chats),'sessions'],
-      [tr('请求记录','Requests'),qty(s.requests),'requests'],[tr('缓存命中率','Cache hit'),percent(s),'models']]){
+    for(const [label,value,go,hint] of [[tr('Token 总量','Total tokens'),compact(s.total),'models',qty(s.total)],[tr('对话数','Chats'),qty(s.chats),'sessions'],
+      [tr('请求数','Requests'),qty(s.requests),'requests'],[tr('缓存命中率','Cache hit rate'),percent(s),'models']]){
       const stat=button(stats,'',()=>select(go));
-      stat.title=go==='models'&&label==='Tokens'?qty(s.total):name(go);
+      stat.title=hint??name(go);
       add(stat,'span',label+' ›');add(stat,'strong',value);
     }
     add(box,'h3',tr('每日用量','Daily usage')+' · '+tr('最多显示近 7 天','Up to 7 days'));
@@ -190,22 +190,24 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
       add(bar,'span',d.date.slice(5));
     }
     add(box,'h3',tr('当前账号 · 剩余额度','Current account · Remaining quota'));
-    if(data.health.quota!=='ok')add(box,'p',tr('额度未同步，请查看诊断。','Quota unavailable. See Health.'));
+    if(data.health.quota!=='ok')add(box,'p',tr('额度未同步，请查看诊断。','Quota unavailable. See Diagnostics.'));
     else for(const w of data.windows){
       const row=add(box,'div','','limit');
-      add(row,'strong',w.minutes===10080?tr('每周','Weekly'):w.minutes===300?'5h':w.minutes+'m');
+      add(row,'strong',w.minutes===10080?tr('每周','Weekly'):w.minutes===300?tr('5 小时','5 hours'):w.minutes+tr(' 分钟',' min'));
       const meter=add(row,'progress');
       meter.max=100;meter.value=w.remaining;
       add(row,'strong',w.remaining+'%');
-      add(row,'span',w.reset?tr('重置 ','Resets ')+time(w.reset*1000).slice(0,11):'—');
+      add(row,'span',w.reset?tr('重置时间 ','Resets ')+time(w.reset*1000).slice(0,11):'—');
     }
-    if(s.fallback)add(box,'p',qty(s.fallback)+tr(' 个会话只有累计值，计入最后活动日，不补造请求记录。',' chats have totals only. Counted on the last active day, excluded from request rows.'),'hint');
+    if(s.fallback)add(box,'p',tr('有 '+qty(s.fallback)+' 个对话只有累计用量。用量计入最后活动日，不显示单次请求明细。','Only totals are available for '+qty(s.fallback)+(s.fallback===1?' chat.':' chats.')+' Usage counts toward the last active day. Individual requests are unavailable.'),'hint');
   }
   function table(box,key) {
     const page=data[key], isChat=key==='sessions', isRequest=key==='requests';
     const line=add(box,'div','','paginator');
-    add(line,'strong',qty(page.count)+' '+name(key));
-    if(isRequest && session)button(line,'× '+(page.rows[0]?.current?tr('当前会话','Current'):'#'+session),()=>{session=null;pages.requestsPage=0;request();},'filter');
+    const countLabel=isChat ? tr('个对话',page.count===1?'chat':'chats') :
+      isRequest ? tr('条请求',page.count===1?'request':'requests') : tr('个模型',page.count===1?'model':'models');
+    add(line,'strong',qty(page.count)+' '+countLabel);
+    if(isRequest && session)button(line,'× '+(page.rows[0]?.current?tr('当前对话','Current'):'#'+session),()=>{session=null;pages.requestsPage=0;request();},'filter');
     if(page.pages>1){
       const move=dir=>{pages[key+'Page']=page.current+dir;jump=key;request();};
       const prev=button(line,'‹',()=>move(-1));
@@ -220,7 +222,7 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
       add(box,'p',tr('所选范围没有可用记录。','No records for this selection.'),'empty');return;
     }
     const grid=add(add(box,'div','','grid'),'table');
-    const labels=[...(isChat||isRequest?[tr('会话','Chat'),tr('时间','Time')]:[]),
+    const labels=[...(isChat||isRequest?[tr('对话','Chat'),tr('时间','Time')]:[]),
       ...(!isChat?[tr('模型','Model')]:[]),...(!isRequest?[tr('请求','Requests')]:[]),
       tr('输入','Input'),tr('缓存','Cached'),tr('输出','Output'),tr('总计','Total'),tr('命中率','Hit rate')];
     const head=add(add(grid,'thead'),'tr');
@@ -230,7 +232,7 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
       const row=add(tbody,'tr');
       if(isChat||isRequest){
         const cell=add(row,'td');
-        const alias=item.current?tr('当前会话','Current'):'#'+item.id;
+        const alias=item.current?tr('当前对话','Current'):'#'+item.id;
         if(isChat && !item.rollup)button(cell,alias+' ›',()=>{
           session=item.id;pages.requestsPage=0;delete data.requests;select('requests');
         });
@@ -242,19 +244,19 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
       for(const value of [item.input,item.cached,item.output,item.total])add(row,'td',qty(value));
       add(row,'td',percent(item));
     }
-    add(box,'p',isChat?tr('点会话查看请求。仅有累计数据的会话以 — 标记。','Select a chat for requests. A dash indicates totals only.'):
+    add(box,'p',isChat?tr('点击对话查看请求明细。破折号表示只有累计用量。','Select a chat to view its requests. A dash means only totals are available.'):
       tr('缓存已包含在输入中。只显示用量，不含消息正文。','Cached tokens are included in input. No message content.'),'hint');
   }
   function health(box) {
     const h=data.health;
     add(box,'h3','Codex Dashboard · v'+version);
     const rows=[
-      [tr('后台服务','Service'),h.service,tr('检查本机登录服务','Check the login service')],
+      [tr('后台服务','Service'),h.service,tr('请检查本机后台服务','Check the local background service')],
       [tr('ChatGPT 连接','ChatGPT connection'),h.connected,tr('请使用 Dock 启动器','Use the Dock launcher')],
-      [tr('输入框挂载','Composer widget'),h.mounted,tr('打开 Codex 输入框','Open a Codex composer')],
+      [tr('输入框工具栏','Composer toolbar'),h.mounted,tr('请打开 Codex 对话','Open a Codex chat')],
       [tr('额度同步','Quota sync'),h.quota==='ok',h.quota==='pending'?tr('同步中','Syncing'):tr('请刷新额度或检查登录','Refresh quota or check your sign-in'),h.syncAge],
-      [tr('会话索引','Session index'),h.logs==='ok',h.logs==='partial'?tr('部分记录无法读取','Some logs could not be read'):tr('检查日志目录和读取权限','Check session log access'),h.indexAge],
-      [tr('当前会话','Active chat'),h.match==='ok',h.match==='idle'?tr('尚未选择对话','No chat selected'):tr('未匹配到本地日志','No matching local log')],
+      [tr('对话索引','Chat index'),h.logs==='ok',h.logs==='partial'?tr('部分记录无法读取','Some logs could not be read'):tr('检查日志目录和读取权限','Check session log access'),h.indexAge],
+      [tr('当前对话','Active chat'),h.match==='ok',h.match==='idle'?tr('尚未选择对话','No chat selected'):tr('未匹配到本地日志','No matching local log')],
     ];
     for(const [label,ok,hint,age] of rows){
       const row=add(box,'div','','check');
@@ -262,7 +264,7 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
       add(row,'em');add(row,'strong',label);
       add(row,'span',ok?(age==null?tr('正常','OK'):age+tr(' 秒前','s ago')):hint);
     }
-    add(box,'p',tr('只读检查，不会重启 ChatGPT。仪表盘消失时，可运行独立诊断脚本。','Read-only checks. If the widget disappears, run the standalone diagnostic script.'),'hint');
+    add(box,'p',tr('检查不会重启 ChatGPT。如果看不到仪表盘，请运行独立诊断脚本。','These checks won’t restart ChatGPT. If the dashboard disappears, run the standalone diagnostic script.'),'hint');
   }
   return {query,receive,close,localize};
 }

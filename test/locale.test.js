@@ -102,3 +102,17 @@ test('BTW sends the selected language and guardrails to the CLI over stdin', asy
   assert.doesNotMatch(english,/\p{Script=Han}/u);
   assert.match(await run('zh-CN'),/只读/);
 });
+
+test('command names are localized and distinguish archiving from keeping the original chat',()=>{
+  const thread=randomUUID();
+  const zh=commands(thread,{},'zh-CN'), en=commands(thread,{},'en');
+  assert.equal(zh.pinned[0][1],'新对话交接');
+  assert.match(zh.pinned[0][2],/归档原对话/);
+  assert.match(zh.pinned[1][2],/保留原对话/);
+  assert.match(en.pinned[0][2],/Archive this chat/);
+  assert.match(en.pinned[1][2],/Keep this chat/);
+  for (const [tag,label,hint,body] of [...zh.pinned,...zh.groups.flatMap(group=>group[2])]) {
+    assert.doesNotMatch(label+hint,/[a-z]/i,tag);
+    assert.doesNotMatch(body||'',/Handoff|去噪开新执行|死磕|反向追问/i);
+  }
+});

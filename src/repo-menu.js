@@ -9,7 +9,6 @@ export function repoMenu({git,branch,icon,add,panel,show,hide,opened,tint,positi
     git.setAttribute('aria-expanded','false');
   };
   const main=name=>/^(main|master)$/i.test(name);
-  const tag=name=>main(name)?'MAIN':'BR';
   function button(parent,label,fn) {
     const btn=add(parent,'button',label);
     btn.type='button';
@@ -26,6 +25,9 @@ export function repoMenu({git,branch,icon,add,panel,show,hide,opened,tint,positi
     if(kind!=='refresh')close();
     else notify(tr('正在刷新…','Refreshing…'));
   };
+  const changed=n=>n==null ? tr('无法统计改动文件','Changed file count unavailable') :
+    tr(n+' 个文件有未提交的改动',n+(n===1?' changed file':' changed files'));
+  const compared=n=>tr('与上游分支相比，'+n+' 个文件有差异',n+(n===1?' file differs':' files differ')+' from upstream');
   function render() {
     const saved=pop.querySelector('input')?.value;
     pop.replaceChildren();
@@ -37,7 +39,7 @@ export function repoMenu({git,branch,icon,add,panel,show,hide,opened,tint,positi
     if (repo?.git) {
       const editable=!!getThread();
       add(head,'span',editable ? tr('本地分支','Local branches') : tr('本地分支 · 只读','Local branches · Read only')).title=repo.name||repo.branch;
-      button(head,tr('复制分支','Copy branch'),()=>copy(repo.branch));
+      button(head,tr('复制分支名','Copy branch name'),()=>copy(repo.branch));
       if (editable) button(head,tr('刷新','Refresh'),e=>send(e,'refresh'));
       const list=add(pop,'div','','refs');
       for (const {ref,busy} of repo.branches) {
@@ -49,14 +51,14 @@ export function repoMenu({git,branch,icon,add,panel,show,hide,opened,tint,positi
         if (current) btn.className='selected';
         tint(add(btn,'em'),main(ref)?'green':'orange');
         add(btn,'span',ref);
-        tint(add(btn,'b',busy?'WT':tag(ref)),main(ref)?'green':'muted');
+        if (busy) add(btn,'b',tr('已占用','In use'));
         add(btn,'strong',current?'✓':'');
       }
       if (editable) {
         const foot=add(pop,'footer'),input=add(foot,'input');
         input.type='text';
         input.maxLength=255;
-        input.placeholder=tr('新建分支名 (如 feat/ui)…','New branch (e.g. feat/ui)…');
+        input.placeholder=tr('新分支名称，例如 feat/ui','New branch (e.g. feat/ui)…');
         input.value=saved||'';
         button(foot,tr('新建','Create'),e=>send(e,'create',input.value.trim()));
         input.onkeydown=e=>{
@@ -66,10 +68,10 @@ export function repoMenu({git,branch,icon,add,panel,show,hide,opened,tint,positi
       }
       const selected=list.querySelector('.selected');
       if (selected) list.scrollTop=Math.max(0,selected.offsetTop-list.offsetTop);
-      add(pop,'small',tr('未提交文件 ','Changed files ')+(repo.dirty??'—'),'summary');
+      add(pop,'small',changed(repo.dirty),'summary');
     } else {
       add(head,'span','Git');
-      row(tr('生成本地 Git 提示词','Draft a local Git prompt'),'✦',()=>draft('git'));
+      row(tr('起草本地提交指令','Draft a local commit prompt'),'✦',()=>draft('git'));
     }
     const remote=add(pop,'header');
     icon(remote,'github');
@@ -77,20 +79,20 @@ export function repoMenu({git,branch,icon,add,panel,show,hide,opened,tint,positi
       const url='https://github.com/'+repo.github;
       add(remote,'span',repo.github).title=repo.github;
       const s=repo.sync;
-      add(remote,'b',!s?tr('未设上游','No upstream'):!s.ahead&&!s.behind?tr('已同步','In sync'):[s.ahead?'↑'+s.ahead:'',s.behind?'↓'+s.behind:''].filter(Boolean).join(' ')).title=tr('按本地上游跟踪记录对比','Compared with the local upstream tracking ref');
-      add(pop,'small',s ? tr('与上游相差的文件 ','Files differing from upstream ')+s.files : tr('无法比较上游','Upstream comparison unavailable'),'summary');
+      if (s) add(remote,'b',!s.ahead&&!s.behind?tr('已同步','In sync'):[s.ahead?'↑'+s.ahead:'',s.behind?'↓'+s.behind:''].filter(Boolean).join(' ')).title=tr('根据本地记录比较上游分支，未联网刷新','Compared with the locally cached upstream branch');
+      add(pop,'small',s ? compared(s.files) : tr('暂无上游对比数据','Upstream comparison unavailable'),'summary');
       row(tr('在浏览器打开 GitHub 仓库','Open on GitHub'),'↗',e=>{
         if (!e.isTrusted) return;
         window.open(url,'_blank','noopener,noreferrer');close();
       });
       row(tr('复制仓库链接','Copy repository link'),'⧉',()=>copy(url));
-      row(tr('生成提交并推送提示词','Draft commit and push prompt'),'✦',()=>draft('github'));
-      if (!main(repo.branch) && repo.branch!=='HEAD') row(tr('生成创建 PR 提示词','Draft pull request prompt'),'↗',()=>{
+      row(tr('起草提交并推送指令','Draft a commit and push prompt'),'✦',()=>draft('github'));
+      if (!main(repo.branch) && repo.branch!=='HEAD') row(tr('起草创建拉取请求的指令','Draft a pull request prompt'),'↗',()=>{
         close();stage(tr('请核对当前项目和目标 GitHub 仓库，检查本分支改动与测试结果，拟定 PR 标题和摘要，确认目标分支和发布范围后推送并创建 PR。','Verify the project and GitHub repository. Review branch changes and tests, then draft a PR title and summary. Confirm the base branch and scope before pushing and opening the PR.'));
       });
     } else {
       add(remote,'span','GitHub');
-      row(tr('生成关联 GitHub 的提示词','Draft a GitHub setup prompt'),'✦',()=>draft('github'));
+      row(tr('起草关联 GitHub 的指令','Draft a GitHub setup prompt'),'✦',()=>draft('github'));
     }
     position(pop,git);
   }
@@ -114,9 +116,9 @@ export function repoMenu({git,branch,icon,add,panel,show,hide,opened,tint,positi
       count.textContent=repo?.dirty>0 ? String(repo.dirty) : '';
       const details=[tr('代码 · Git 和 GitHub','Code · Git and GitHub')];
       if (checking) details.push(tr('检测中…','Checking…'));
-      if (repo?.git) details.push(repo.branch,tr('未提交文件 ','Changed files ')+(repo.dirty??'—'));
+      if (repo?.git) details.push(repo.branch,changed(repo.dirty));
       if (repo?.github) details.push(repo.github);
-      if (repo?.sync) details.push(tr('与上游相差的文件 ','Files differing from upstream ')+repo.sync.files);
+      if (repo?.sync) details.push(compared(repo.sync.files));
       git.title=details.join(' · ');
       git.setAttribute('aria-label',git.title);
       if (opened(pop)) checking ? close() : render();

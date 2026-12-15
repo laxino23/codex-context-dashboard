@@ -46,14 +46,40 @@ export function buildPulseBundle(version, prefs) {
   // A Codex command is staged only. Do not ship AGY's send-button fallback.
   hook(/      let inserted=false;[\s\S]*?(?=    }finally\{compactDispatching=false;)/, '      return;\n');
   hook(/    text\('speed-times',[^\n]+\n    attribute\(\$\('speed-meta'\)[^\n]+/, `
-    text('speed-times',speed?.latestDurationSeconds ? (language.language.startsWith('zh')?'本轮耗时 ':'This turn: ') + seconds(speed.latestDurationSeconds) : '—');
-    attribute($('speed-meta'),'title',(language.language.startsWith('zh')?'最近完成轮次耗时 · 会话正文输出 / 思考输出':'Last completed turn · Response / reasoning tokens'));
+    text('speed-times',speed?.latestDurationSeconds ? (language.language.startsWith('zh')?'上一轮耗时 ':'Last turn ') + seconds(speed.latestDurationSeconds) : '—');
+    attribute($('speed-meta'),'title',(language.language.startsWith('zh')?'最近一轮的耗时 · 当前对话的回复和推理 Token 数':'Last completed turn duration · Reply and reasoning tokens for this chat'));
     attribute($('speed-hero'),'title',(language.language.startsWith('zh')?'按本地 Token 记录估算，包含工具等待时间':'Estimated from local token logs, including tool waits'));
-    attribute($('session-speed-cell'),'title',(language.language.startsWith('zh')?'已完成轮次输出 ÷ 扣除首字等待后的时长，包含工具等待':'Output divided by time after the first token, including tool waits'));
+    attribute($('session-speed-cell'),'title',(language.language.startsWith('zh')?'按已完成轮次估算，扣除首个 Token 的等待时间，包含等待工具的时间':'Estimated across completed turns, excluding time to the first token and including tool waits'));
     attribute($('speed-basis-tag'),'title',(language.language.startsWith('zh')?'含思考输出和工具等待时间':'Includes reasoning tokens and tool waits'));
     attribute($('context-compact-btn'),'title',(language.language.startsWith('zh')?'输入框为空且会话空闲时填入 /compact，由你确认发送':'Insert /compact in an empty, idle chat. Review before sending.'));
   `);
-  let language = replace(dashboardLanguage(upstream('i18n')),'本机 {host} · 全部流经统计','本机 {host} · 所有账号的未归档会话');
+  let language = replace(dashboardLanguage(upstream('i18n')),'本机 {host} · 全部流经统计','本机 {host} · 所有账号的未归档对话');
+  // Keep Codex terms and measurement descriptions separate from the upstream dictionaries.
+  language = replace(language,'const t=(key,args={})=>',`
+    Object.assign(dictionary['zh-CN'],{
+      session:'对话统计',panelSessionToken:'本次对话用量',panelCache:'本次对话用量与缓存',
+      sessionAvg:'对话均速',latestSpeed:'最新速度',peakBasis:'近期估算输出速度的最高值，包含等待工具的时间。',
+      peakSpeed:'峰值速度',e2eSpeed:'含等待的均速',e2eShort:'含等待',e2eBasis:'已完成轮次的总输出 Token 数除以总耗时，包含等待首个 Token 的时间。',
+      ttftShort:'首字等待中位数',ttft:'首字等待时间中位数',ttftBasis:'等待首个 Token 的时间中位数为 {p50}',
+      quotaDisplayBoth:'同时显示',quotaDisplayWeekly:'仅周额度',quotaRingUnknown:'剩余额度未知',
+      barContextChipMode:'上下文标签',barVisualStyle:'状态栏样式',barVisualStylePill:'圆角',barVisualStyleClassic:'平铺',
+      barVisualStyleSaveFailed:'无法保存状态栏样式，请重试。',panelThemeHost:'跟随应用',settingsMode:'外观',modeAuto:'自动',
+      pulseSettingsSubtitle:'配色、外观和显示内容',settingsSectionTheme:'配色与外观',settingsSectionBar:'状态栏内容与顺序',
+      turnFooter:'在回复下方显示统计',turnFooterCache:'缓存命中率',
+      contextCompactBtnTitle:'将 /compact 填入输入框，确认后再发送'
+    });
+    Object.assign(dictionary.en,{
+      session:'Chat statistics',panelSessionToken:'Chat tokens',panelCache:'Chat tokens and cache',
+      sessionAvg:'Chat average',latestSpeed:'Latest speed',peakBasis:'Highest recent estimated output rate, including tool waits.',
+      peakSpeed:'Peak speed',e2eSpeed:'Including wait time',e2eShort:'Including wait',e2eBasis:'Output tokens divided by total time for completed turns, including the wait for the first token.',
+      ttftShort:'First token (median)',ttft:'Median time to first token',ttftBasis:'Median time to first token {p50}',
+      quotaDisplayBoth:'Both',quotaDisplayWeekly:'Weekly only',quotaRingUnknown:'Remaining quota unknown',
+      barVisualStylePill:'Rounded',panelThemeHost:'Match app',settingsSectionTheme:'Colors and appearance',
+      settingsSectionBar:'Status bar items and order',settingsSectionGeneral:'Display and language',pulseSettingsSubtitle:'Colors, appearance and status bar items',
+      turnFooter:'Show stats below replies',turnFooterCache:'Cache hit rate',basisShortAll:'Output including reasoning',
+      contextCompactBtnTitle:'Insert /compact for review before sending'
+    });
+    const t=(key,args={})=>`);
   language = replace(language,"quotaResetExact:'Exact time'","quotaResetExact:'Time'");
   language = replace(language,"quotaResetExactTz:'Exact + zone'","quotaResetExactTz:'Time + zone'");
   language = replace(language,'Local {host} · all local','Local {host} · Unarchived chats across accounts');
@@ -64,11 +90,15 @@ export function buildPulseBundle(version, prefs) {
   language = replace(language,'close();void choose(code);','close();void surface.chooseLanguage(code,choose);');
   language = replace(language,'caption.textContent=languages.find(item=>item.code===language).name;',`
     options[0].item.firstElementChild.textContent=language.startsWith('zh')?'跟随 ChatGPT':'Follow ChatGPT';
-    caption.textContent=(surface.followsHost()?'Auto · ':'')+languages.find(item=>item.code===language).name;`);
+    caption.textContent=(surface.followsHost()?(language.startsWith('zh')?'自动 · ':'Auto · '):'')+languages.find(item=>item.code===language).name;`);
   language = replace(language,/item\.dataset\.language===language/g,'item.dataset.language===selectedCode()');
   // This renderer has no provider quota pools. Keep the actual per-model table.
-  const usage = replace(upstream('usage-ui').replace("hostLabel='Antigravity'", "hostLabel='Codex'"),
+  let usage = replace(upstream('usage-ui').replace("hostLabel='Antigravity'", "hostLabel='Codex'"),
     /    const pools=\{gemini:[\s\S]*?(?=    const modelEntries=Object.entries\(rangeTotals.models\);)/, '');
+  usage = replace(usage,"patchText(val.children[1],'Token');\n      const title=full(total)+' Token';",`
+      const tokenUnit=language.language==='en'?(total===1?'token':'tokens'):'Token';
+      patchText(val.children[1],tokenUnit);
+      const title=full(total)+' '+tokenUnit;`);
   const factories = '{insightsPanel:' + insightsPanel + ',resolveLanguage:' + resolveLanguage + ',localizeMetrics:' + localizeMetrics + ',repoMenu:' + repoMenu + ',quickTools:' + quickTools + ',commands:' + commands + ',quickCss:' + JSON.stringify(quickCss) + ',i18n:' + language + ',theme:' + upstream('theme') + ',usage:' + usage + ',install:' + ui + '}';
   return '(' + installDesktop + ')(' + JSON.stringify(version) + ',' + factories + ',' + setMarkup + ',' + JSON.stringify(prefs).replaceAll('<','\\u003c') + ')';
 }

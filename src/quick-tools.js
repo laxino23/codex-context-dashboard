@@ -13,6 +13,20 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
   };
   add(root,'style',css);
   const icons={
+    HANDOFF:'<path d="M10 5H5a2 2 0 0 0-2 2v13l4-3h7a2 2 0 0 0 2-2v-2M10 9h11m-4-4 4 4-4 4"/>',
+    CLEAN:'<path d="M12 4H5a2 2 0 0 0-2 2v14l4-3h10a2 2 0 0 0 2-2v-3M18 2v7m-3.5-3.5h7"/>',
+    BTW:'<path d="M15 10V5H3v12l4-3h2M10 10h11v11l-4-3h-7z"/>',
+    PLAN:'<path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/>',
+    GRILL:'<path d="M4 4h16v13H8l-4 3zM10 9a2 2 0 1 1 3 1.7c-.7.4-1 .6-1 1.3m0 2h.01"/>',
+    GOAL:'<circle cx="11" cy="13" r="8"/><circle cx="11" cy="13" r="4"/><path d="m11 13 9-9m-4 0h4v4"/>',
+    VERIFY:'<path d="M12 3l8 3v6c0 4-5 8-8 9-3-1-8-5-8-9V6zM8 12l3 3 5-6"/>',
+    REVIEW:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 8h6m-6 4h4"/>',
+    SYNC:'<path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3"/>',
+    DEBUG:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 6v5m0 2h.01"/>',
+    ROLLBACK:'<path d="M4 5v6h6M4 11a8 8 0 1 1 2 7M12 8v5l3 2"/>',
+    COPY:'<path d="M9 9h11v12H9zM5 15H3V3h11v2"/>',
+    CLEAR:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
+    RETRY:'<path d="M3 6h3c5 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-2 4-3m4-6c1-2 2-3 4-3h3m-3-3 3 3-3 3"/>',
     branch:'<path d="M6 3v12m0 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6zm12-6a3 3 0 1 0 0-6 3 3 0 1 0 0 6zm0 0c0 7-8 5-9 9"/>',
     github:'<path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.21.68-.48v-1.87c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.6 9.6 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.86v2.76c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/>',
     star:'<path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"/>',
@@ -93,7 +107,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     if (!saved || !sideScope || !available) return;
     parked.delete(thread);
     if (saved.scope!==sideScope) {
-      notify(tr('项目连接已变化，请重新打开','Project connection changed. Please reopen.'));
+      notify(tr('项目已切换，请重新打开','The project changed. Open the panel again.'));
       return;
     }
     session=saved;
@@ -131,8 +145,8 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
   function renderNext() {
     nextButton.querySelector('b').textContent=pending ? tr('取消','Cancel') : tr('下一步','Next');
     nextButton.title=pending ? tr('正在生成提示词，点击取消','Generating a prompt. Click to cancel.') :
-      tr('用 GPT 根据最后一条回复起草下一步 · 消耗账号额度，不自动发送',
-        'Draft the next prompt from the last reply with GPT. Uses quota. Review before sending.');
+      tr('让 GPT 根据最新回复起草下一条消息。会消耗额度，不会自动发送。',
+        'Ask GPT to draft a follow-up from the latest reply. Uses quota. Nothing is sent to the chat automatically.');
     nextButton.setAttribute('aria-label',nextButton.title);
     nextButton.setAttribute('aria-busy',String(!!pending));
   }
@@ -155,8 +169,8 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     closeMenu();hide(tip);
     if (pending) return stopNext();
     if (!thread || conversationId(current)!==thread || !scope || !nextTurn || busy())
-      return notify(tr('请等当前对话有完整回复后再试','Wait for a completed reply in this chat.'));
-    if (!emptyComposer()) return notify(tr('输入框已有内容，请先处理草稿','Save or clear the current draft first.'));
+      return notify(tr('请等当前对话收到完整回复后再试','Wait for a completed reply in this chat.'));
+    if (!emptyComposer()) return notify(tr('输入框已有内容，请先保存或清空草稿','Save or clear the current draft first.'));
     const events=new AbortController();
     pending={id:crypto.randomUUID(),scope,turn:nextTurn,language:tr('zh-CN','en'),editor:current.editor,
       events,started:Date.now(),start:true};
@@ -181,18 +195,18 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     }
     if (reply?.id!==pending.id || reply.pending) return;
     stopNext();
-    if (!reply.draft) return notify(tr('生成失败，请检查 Codex 登录状态和额度后重试','Generation failed. Check Codex sign-in and quota, then retry.'));
+    if (!reply.draft) return notify(tr('未能生成提示词，请检查 Codex 登录状态和剩余额度。','Generation failed. Check Codex sign-in and quota, then retry.'));
     stage(reply.draft);
   }
   function renderSideLabels() {
-    sideTitle.textContent=tr('BTW · 临时侧聊','BTW · Side chat');
+    sideTitle.textContent=tr('临时侧聊','Side chat');
     exit.title=tr('关闭并清空侧聊','Close and clear side chat');
     input.placeholder=tr('问一个独立的问题…','Ask a separate question…');
     note.textContent=isPreview()?tr('仅预览，不会发送','Preview only · Sending disabled'):tr('只读 · 关闭即清空','Read only · Cleared on close');
     send.textContent=session?.pending ? tr('停止并清空','Stop and clear') : tr('发送','Send');
     if (!session) return;
-    session.hint.textContent=tr('同项目目录 · 不带主聊历史 · 不进聊天列表','Same project · No main chat history · Unlisted');
-    session.intro.textContent=tr('可以在这里单独提问。发送后由本机 Codex 处理，使用账号额度。追问携带最近 6 轮侧聊。','Ask Codex a separate question. Replies use your quota and up to six recent exchanges from this side chat.');
+    session.hint.textContent=tr('同一项目 · 不读取主对话 · 不在对话列表中显示','Same project · No main chat history · Not listed');
+    session.intro.textContent=tr('Codex 可以读取项目文件。提问会消耗账号额度，追问时最多参考最近 6 轮侧聊。','Codex can read project files. Questions use your quota and up to six previous exchanges in this side chat.');
     if (session.pending) session.pending.textContent=tr('正在回答…','Thinking…');
   }
   function openSide() {
@@ -232,7 +246,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
   };
   function accept(reply) {
     if (!session?.pending || reply?.id!==session.id || reply.seq!==session.seq || reply.pending) return;
-    session.pending.textContent=reply.answer || tr('未能完成问答，请检查项目目录和 Codex 登录状态。','No answer. Check the project directory and your Codex sign-in.');
+    session.pending.textContent=reply.answer || tr('未能获取回复，请检查项目目录和 Codex 登录状态。','No answer. Check the project directory and your Codex sign-in.');
     if (!reply.answer) input.value=session.question;
     delete session.pending;
     delete session.question;
@@ -263,7 +277,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     if (tag==='CLEAR' && (Date.now()>confirmUntil || current.editor.textContent!==confirmDraft)) {
       confirmDraft=current.editor.textContent;
       confirmUntil=Date.now()+3000;
-      btn.querySelector('span').textContent=tr('再点一次确认清空','Confirm clear');
+      btn.querySelector('.label').textContent=tr('再点一次清空草稿','Click again to clear');
       return;
     }
     closeMenu();
@@ -276,17 +290,17 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
       return;
     }
     if (tag==='CLEAR') return stage('','clear');
-    if (['HANDOFF','CLEAN'].includes(tag) && !thread) return notify(tr('请先打开需要交接的对话','Open the source chat first.'));
+    if (['HANDOFF','CLEAN'].includes(tag) && !thread) return notify(tr('请先打开需要交接的对话','Open the chat you want to transfer first.'));
     stage(text,mode);
   }
-  function item(parent,entry,tone,detail) {
+  function item(parent,entry,tone) {
     const [tag,label,desc]=entry;
     const btn=add(parent,'button','','item');
     tint(btn,tone);
-    btn.title=desc;
-    add(btn,'b',tag);
-    const span=add(btn,'span',label);
-    if (detail) add(span,'small',desc);
+    icon(btn,tag);
+    const text=add(btn,'span','','description');
+    add(text,'span',label,'label');
+    add(text,'small',desc);
     btn.onclick=()=>handle(entry,btn);
     return btn;
   }
@@ -300,7 +314,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     tint(sub,tone);
     const head=add(sub,'header');
     add(head,'em');add(head,'span',title);add(head,'b',items.length+tr(' 项',' items'));
-    for (const entry of items) item(sub,entry,tone,true);
+    for (const entry of items) item(sub,entry,tone);
     show(sub);
     position(sub,menu,true);
   }
@@ -311,7 +325,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     menu.replaceChildren();
     add(menu,'header',tr('快捷指令','Quick prompts')).style.color='var(--gold)';
     data.pinned.forEach((entry,i)=>{
-      item(menu,entry,['gold','green','sky'][i],false).onmouseenter=()=>{
+      item(menu,entry,['gold','green','sky'][i]).onmouseenter=()=>{
         hide(sub);activeGroup?.classList.remove('selected');activeGroup=null;
       };
     });
@@ -374,7 +388,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     const local=matches ? data : null;
     if (scope!==local?.scope) {
       if (repositories.isOpen()) {
-        closeMenu();notify(tr('项目连接已变化，请重新打开','Project connection changed. Please reopen.'));
+        closeMenu();notify(tr('项目已切换，请重新打开','The project changed. Open the panel again.'));
       }
       scope=local?.scope;
     }
