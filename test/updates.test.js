@@ -65,6 +65,29 @@ test('install now skips the notice delay but still waits for idle',async t=>{
   assert.equal(reloads,1);
 });
 
+test('automatic checks wait six hours and manual checks remain available',async t=>{
+  const start=Date.now();
+  let now=start, checks=0;
+  t.mock.method(Date,'now',()=>now);
+  const updates=updater(bootRelease(installation(t)),()=>assert.fail(),async()=>{checks++;return null;});
+  for(let i=0;i<3;i++) updates.tick({});
+  await Promise.resolve();
+  assert.equal(checks,1);
+  now+=15*60*1000;
+  updates.tick({});
+  assert.equal(checks,1);
+  now=start+6*60*60*1000-1;
+  updates.tick({});
+  assert.equal(checks,1);
+  now++;
+  updates.tick({});
+  await Promise.resolve();
+  assert.equal(checks,2);
+  now+=60000;
+  await updates.request();
+  assert.equal(checks,3);
+});
+
 test('offline checks keep the service and throttle retry requests',async t=>{
   const root=installation(t);
   let checks=0;

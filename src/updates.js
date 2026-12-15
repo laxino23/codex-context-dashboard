@@ -8,6 +8,7 @@ const run = promisify(execFile);
 const origin = 'https://github.com/laxino23/codex-context-dashboard.git';
 const publisher = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF+7qiw9rwScS4/m5e9nTDRPjjmbg+oUIGsA6m05RwJd';
 const branch = 'refs/heads/main';
+const automaticCheckIntervalMs = 6 * 60 * 60 * 1000;
 
 // Do not inherit URL rewrites, hooks, credential helpers or the user's project.
 async function git(cwd,...args) {
@@ -102,7 +103,7 @@ export function updater(release,reload,stage=stageUpdate) {
       if (++healthy===3) release.confirm();
       if (healthy<3) return;
       if (!ready) {
-        if (Date.now()-checked>=15*60000) void check();
+        if (now-checked>=automaticCheckIntervalMs) void check();
         return;
       }
       // Never restart on the same poll that first delivers the ready state.
