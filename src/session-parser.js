@@ -165,19 +165,33 @@ function collectJsonlFiles(rootDir, limit = MAX_RECENT_FILES) {
   return results.slice(0, limit);
 }
 
+function readSession(filePath, expected) {
+  const fd = fs.openSync(filePath, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.uid !== process.getuid()) throw Error('Invalid session file');
+    if (expected && (stat.mtimeMs!==expected.mtimeMs || stat.size!==expected.size)) throw Error('Session changed');
+    return fs.readFileSync(fd,'utf8');
+  } finally { fs.closeSync(fd); }
+}
+
+// Only a click may dereference the line. Never cache reply text in usage metrics.
+export function readFinalReply(entry) {
+  const {filePath,finalReply}=entry.parsed;
+  if (!finalReply) return null;
+  const row=JSON.parse(readSession(filePath,entry).split(/\r?\n/)[finalReply.line]);
+  const p=row.payload;
+  if (row.type!=='event_msg' || p?.type!=='task_complete' || p.turn_id!==finalReply.turn || p.error) return null;
+  return p.last_agent_message;
+}
+
 /**
  * Parse a single Codex JSONL session file into structured metrics.
  * @param {string} filePath
  * @param {{ mtimeMs?: number, size?: number }} [fileStat]
  */
 export function parseSessionFile(filePath, fileStat = {}) {
-  const fd = fs.openSync(filePath, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
-  let rawText;
-  try {
-    const stat = fs.fstatSync(fd);
-    if (!stat.isFile() || stat.uid !== process.getuid()) throw Error('Invalid session file');
-    rawText = fs.readFileSync(fd,'utf8');
-  } finally { fs.closeSync(fd); }
+  const rawText = readSession(filePath);
   const lines = rawText.split(/\r?\n/);
 
   const state = {
@@ -230,7 +244,7 @@ export function parseSessionFile(filePath, fileStat = {}) {
     currentRequests: 0,
   };
 
-  for (const line of lines) {
+  for (const [index,line] of lines.entries()) {
     if (!line) continue;
     // Skip unrelated rows before parsing. Attachment payloads and messages are never returned.
     if (!line.includes('"token_usage_record"') && !line.includes('"event_msg"') &&
@@ -350,6 +364,7 @@ export function parseSessionFile(filePath, fileStat = {}) {
 
     if (topType !== 'event_msg' || !payload) continue;
 
+    if (['task_started','turn_aborted','thread_rolled_back','user_message'].includes(payloadType)) state.finalReply=null;
     if (payloadType === 'task_started') {
       state.turnCount += 1;
       state.currentRequests = 0;
@@ -416,6 +431,8 @@ export function parseSessionFile(filePath, fileStat = {}) {
       continue;
     }
     if (payloadType === 'task_complete') {
+      state.finalReply = payload.turn_id && !payload.error && typeof payload.last_agent_message==='string' &&
+        payload.last_agent_message.trim() ? {turn:payload.turn_id,line:index} : null;
       state.isGenerating = false;
       const durationMs = typeof payload.duration_ms === 'number' ? payload.duration_ms : null;
       const ttftMs = typeof payload.time_to_first_token_ms === 'number' ? payload.time_to_first_token_ms : null;
@@ -548,6 +565,7 @@ function finalizeSessionMetrics(state) {
 
   return {
     filePath: state.filePath,
+    finalReply: state.finalReply ?? null,
     mtimeMs: state.mtimeMs,
     lastEventTs: state.lastEventTs,
     threadId: state.threadId,

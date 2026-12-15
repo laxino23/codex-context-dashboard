@@ -238,7 +238,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     const mounted=stripReady(row);
     if (found) found.projectId=identity(found.box).projectId;
     const side=quick.mount(found,theme(),snapshot?.local,mounted);
-    const result = { insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), side, parked:mounted ? quick.parked() : [], version, mounted, thread:conversationId(found), projectId:found?.projectId, refresh, changes };
+    const result = { insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), next:quick.nextPacket(), side, parked:mounted ? quick.parked() : [], version, mounted, thread:conversationId(found), projectId:found?.projectId, refresh, changes };
     refresh = false;
     changes = {};
     return result;
@@ -265,6 +265,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
   window.__codexQuota = { status, update(value) {
     const initial = !snapshot || snapshot.speed?.conversationId !== value.speed?.conversationId;
     snapshot = value;
+    if (value.local?.suggestion) quick.syncNext(value.local);
     if (value.insights) quick.receive(value.insights);
     if (initial) surface.metricsReady?.();
   }, dispose };

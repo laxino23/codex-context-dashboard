@@ -39,10 +39,6 @@ small{color:var(--sub);font-size:10.5px;font-weight:400}
 #side textarea{resize:none;min-height:58px;border:1px solid var(--line);padding:9px;border-radius:10px;font-size:13px}
 footer{display:flex;gap:6px;align-items:center}
 footer button{background:color-mix(in srgb,var(--sky) 16%,transparent);margin-left:auto;color:var(--sky)}
-@container(max-width:580px){nav .name{display:none}nav button{padding-inline:6px}}
-@container(max-width:470px){nav i,nav em,nav button>span:last-child:has(svg){display:none}nav button{gap:3px;padding-inline:4px}nav{gap:3px;padding-inline:0}}
-@container(max-width:355px){nav button:nth-of-type(-n+2) b,nav button:nth-of-type(n+3)>span:has(svg){display:none}}
-@container(max-width:280px){nav #prompts b{display:none}nav #prompts>span:first-of-type:has(svg){display:flex}}
 :host{--violet:#5759b4}
 :host([data-theme=dark]){--violet:#989ffb}
 nav .linked .name{color:var(--fg)}
@@ -61,5 +57,15 @@ nav button[aria-expanded=true]>span:last-child svg{transform:rotate(180deg)}
 #repository small{margin-left:auto}
 #repository input{border:1px solid var(--line);border-radius:7px;color:var(--fg);font:inherit;background:#90878015;flex:1;min-width:0;height:27px;padding:0 7px;outline-color:var(--sky)}
 #repository footer button{width:auto;height:27px;padding:0 9px;background:#788fd92b;color:var(--fg);border:1px solid #789bea55}
-@container(max-width:630px){nav .name{max-width:92px}}
 @container(max-width:520px){nav button.linked>span:last-child{display:none}}
+#next[hidden],#next em{display:none}
+#next[aria-busy=true] svg{border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%}
+#next[aria-busy=true] path{display:none}
+@media(prefers-reduced-motion:no-preference){
+  #next[aria-busy=true] svg{animation:next-spin .85s linear infinite}
+  @keyframes next-spin{to{transform:rotate(360deg)}}
+}
+@container(max-width:660px){nav .name{display:none}nav button{padding-inline:6px}}
+@container(max-width:610px){nav i,nav em,nav button>span:last-child:has(svg){display:none}nav button{gap:3px;padding-inline:4px}nav{gap:3px;padding-inline:0}}
+@container(max-width:420px){nav button:nth-of-type(-n+2) b,nav button:nth-of-type(n+3)>span:has(svg){display:none}}
+@container(max-width:335px){nav #prompts b{display:none}nav #prompts>span:first-of-type:has(svg){display:flex}}

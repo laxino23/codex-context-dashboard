@@ -10,20 +10,23 @@ import { SessionMonitor } from './session-parser.js';
 import { AgyMetricsAdapter, mapQuotaGroups } from './agy-adapter.js';
 
 import { repositoryLookup } from './repository.js';
-import { activeDirectory, projectDirectory, SideChats } from './local-tools.js';
+import { activeDirectory, activeSession, projectDirectory, SideChats } from './local-tools.js';
+import { NextPrompt } from './next-prompt.js';
 const readRepo=repositoryLookup();
-const version = '1.3.2';
+const version = '1.4.0';
 const args = process.argv.slice(2);
 const portArg = (key, fallback) => args.includes(key) ? Number(args[args.indexOf(key) + 1]) : fallback;
 const store = new QuotaStore();
 const monitor = new SessionMonitor();
 const side = new SideChats(thread => activeDirectory(monitor,thread));
+const next = new NextPrompt();
 const adapter = new AgyMetricsAdapter({monitor});
 const prefs = new PrefsStore();
 const preferences = () => ({...prefs.get(), usageScope:'local', barPlacement:'inline', quotaMount:'bar', liveSessions:false, barVisualStyleGuideDismissed:true});
 const getBundleCode = () => buildPulseBundle(version, preferences());
 let last, workspace;
 function clearWorkspace() {
+  next.close();
   last = workspace = null;
 }
 const onRpc = (_type, status) => {
@@ -53,8 +56,11 @@ const onRpc = (_type, status) => {
     workspace={thread:status.thread,cwd,scope:randomUUID()};
   }
   const {scope}=workspace;
+  const entry=activeSession(monitor,status.thread);
+  const nextTurn=entry?.parsed.finalReply?.turn ?? null;
+  const suggestion=next.poll(entry,scope,status.next);
   const action=status.action?.thread===status.thread && status.action.scope===scope ? status.action : null;
-  const local={thread:status.thread,available:!!cwd,scope,...readRepo(cwd,action,status.language),...chat};
+  const local={thread:status.thread,available:!!cwd,scope,nextTurn,suggestion,...readRepo(cwd,action,status.language),...chat};
   return {...metrics,local,insights};
 };
 const previewOnly = args.includes('--preview-only');
@@ -99,6 +105,7 @@ if (cdp?.port === 9222 && process.env.XPC_SERVICE_NAME === 'com.codex.context-da
 }
 void store.get();
 async function stop() {
+  next.close();
   side.close();
   await Promise.all([cdp?.cleanup(), server?.stop()]);
   process.exit(0);

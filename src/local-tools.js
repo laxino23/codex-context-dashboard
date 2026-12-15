@@ -30,22 +30,27 @@ export function projectDirectory(id, db=path.join(env.HOME,'.codex','.codex-glob
   } catch { return null; }
 }
 
-export function activeDirectory(monitor,thread) {
+export function activeSession(monitor,thread) {
   if (!thread) return null;
-  for (const [file,{parsed}] of monitor.cache) {
+  for (const [file,entry] of monitor.cache) {
+    const {parsed}=entry;
     if (parsed.threadId !== thread || !file.endsWith('-'+thread+'.jsonl')) continue;
-    return directory(parsed.cwd);
+    return entry;
   }
   return null;
 }
 
-// Keep side questions off the HTTP server and out of process arguments and session logs.
-export function askSide(cwd,history,question,signal,launch=spawn,language='zh-CN') {
+export function activeDirectory(monitor,thread) {
+  return directory(activeSession(monitor,thread)?.parsed.cwd);
+}
+
+// Keep prompts out of process arguments and session logs.
+export function runReadOnly(prompt,{cwd,signal,launch=spawn,extra=[],timeout=180000}) {
   return new Promise((resolve,reject)=>{
     const args=['exec','--ephemeral','--skip-git-repo-check','--sandbox','read-only',
       '--ignore-user-config','--disable','apps','--disable','plugins','--disable','hooks',
-      '-c','approval_policy="never"','-c','web_search="disabled"','--json','-'];
-    const child=launch(cli,args,{cwd,env,signal,timeout:180000,stdio:['pipe','pipe','ignore']});
+      '-c','approval_policy="never"','-c','web_search="disabled"',...extra,'--json','-'];
+    const child=launch(cli,args,{cwd,env,signal,timeout,stdio:['pipe','pipe','ignore']});
     let answer='',bytes=0,done=false;
     const lines=createInterface({input:child.stdout});
     child.stdout.on('data',chunk=>{ if ((bytes+=chunk.length)>4_000_000) child.kill(); });
@@ -58,15 +63,19 @@ export function askSide(cwd,history,question,signal,launch=spawn,language='zh-CN
       } catch { /* Non-JSON diagnostics never reach the panel. */ }
     });
     child.on('error',reject);
-    child.on('close',code=>code===0 && done && answer ? resolve(answer) : reject(Error('Side chat unavailable')));
+    child.on('close',code=>code===0 && done && answer ? resolve(answer) : reject(Error('Codex unavailable')));
     child.stdin.on('error',()=>{});
-    const english=language==='en';
-    child.stdin.end([english ?
-      'This is a temporary, read-only project chat. Do not change files, access external services or create tasks. Answer the latest question concisely in English.' :
-      '这是独立的临时项目问答。只读，禁止修改文件、访问外部服务或创建任务。请简洁回答最新问题。',
-      english ? 'Earlier questions and answers in this temporary panel (JSON):' : '本次临时侧聊的问答记录 (JSON)：',
-      JSON.stringify(history),english ? 'Latest question:' : '最新问题：',question].join('\n'));
+    child.stdin.end(prompt);
   });
+}
+
+export function askSide(cwd,history,question,signal,launch=spawn,language='zh-CN') {
+  const english=language==='en';
+  return runReadOnly([english ?
+    'This is a temporary, read-only project chat. Do not change files, access external services or create tasks. Answer the latest question concisely in English.' :
+    '这是独立的临时项目问答。只读，禁止修改文件、访问外部服务或创建任务。请简洁回答最新问题。',
+    english ? 'Earlier questions and answers in this temporary panel (JSON):' : '本次临时侧聊的问答记录 (JSON)：',
+    JSON.stringify(history),english ? 'Latest question:' : '最新问题：',question].join('\n'),{cwd,signal,launch});
 }
 
 export class SideSession {

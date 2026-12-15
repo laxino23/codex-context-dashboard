@@ -17,6 +17,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     branch:'<path d="M6 3v12m0 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6zm12-6a3 3 0 1 0 0-6 3 3 0 1 0 0 6zm0 0c0 7-8 5-9 9"/>',
     github:'<path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.21.68-.48v-1.87c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.6 9.6 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.86v2.76c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/>',
     star:'<path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"/>',
+    next:'<path d="M3 5v5a4 4 0 0 0 4 4h13m-6-6 6 6-6 6"/>',
     bars:'<path d="M4 20V10m8 10V4m8 16v-6" stroke-width="3.5"/>',
     down:'<path d="m7 10 5 5 5-5"/>',left:'<path d="m15 5-7 7 7 7"/>',
   };
@@ -41,6 +42,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
   const usage=pill('usage','','bars','green','');
   const btw=pill('btw','BTW','branch','sky',tr('临时侧聊 · 不带主聊历史','Temporary side chat without main chat history'));
   add(nav,'i');
+  const nextButton=pill('next','','next','violet','');
   const prompts=pill('prompts','PROMPTS','star','gold',tr('快捷指令','Quick prompts'));
   icon(prompts,'down');
   const branch=add(git,'span',tr('检测中','Checking…'),'name'),repoLabel=add(gh,'span',tr('检测中','Checking…'),'name');
@@ -135,6 +137,63 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
   const note=add(footer,'small');
   const send=add(footer,'button');
   const isPreview=()=>!!current?.box.dataset.previewId;
+  let nextTurn,pending;
+  function renderNext() {
+    nextButton.querySelector('b').textContent=pending ? tr('取消','Cancel') : tr('下一步','Next');
+    nextButton.title=pending ? tr('正在生成提示词，点击取消','Generating a prompt. Click to cancel.') :
+      tr('用 GPT 根据最后一条回复起草下一步 · 消耗账号额度，不自动发送',
+        'Draft the next prompt from the last reply with GPT. Uses quota. Review before sending.');
+    nextButton.setAttribute('aria-label',nextButton.title);
+    nextButton.setAttribute('aria-busy',String(!!pending));
+  }
+  function stopNext() {
+    if (!pending) return;
+    pending.events.abort();
+    pending=null;
+    renderNext();
+  }
+  function emptyComposer() {
+    const {editor,box}=current;
+    return editor.isConnected && editor.isContentEditable && !editor.textContent &&
+      !editor.querySelector('img,[contenteditable=false]') && !box.querySelector('[data-attachment]');
+  }
+  function busy() {
+    return !!current.box.querySelector('button[aria-label="停止"],button[aria-label="Stop"],button[aria-label="Stop generating"]');
+  }
+  nextButton.onclick=e=>{
+    if (!e.isTrusted || isPreview()) return;
+    closeMenu();hide(tip);
+    if (pending) return stopNext();
+    if (!thread || conversationId(current)!==thread || !scope || !nextTurn || busy())
+      return notify(tr('请等当前对话有完整回复后再试','Wait for a completed reply in this chat.'));
+    if (!emptyComposer()) return notify(tr('输入框已有内容，请先处理草稿','Save or clear the current draft first.'));
+    const events=new AbortController();
+    pending={id:crypto.randomUUID(),scope,turn:nextTurn,language:tr('zh-CN','en'),editor:current.editor,
+      events,started:Date.now(),start:true};
+    for (const type of ['beforeinput','compositionstart','input']) current.editor.addEventListener(type,stopNext,{signal:events.signal});
+    renderNext();
+  };
+  function nextPacket() {
+    if (!pending) return null;
+    const {id,scope,turn,language,start}=pending;
+    pending.start=false;
+    return {id,scope,turn,language,start};
+  }
+  function syncNext(local,mounted=true) {
+    if (!pending) return;
+    if (!mounted || local?.scope!==pending.scope || local.nextTurn!==pending.turn || current.editor!==pending.editor ||
+        local.thread!==thread || conversationId(current)!==thread || !current.box.getClientRects().length ||
+        !emptyComposer() || busy() || document.hidden) return stopNext();
+    const reply=local.suggestion;
+    if (Date.now()-pending.started>70000) {
+      stopNext();
+      return notify(tr('生成超时，请重试','Generation timed out. Try again.'));
+    }
+    if (reply?.id!==pending.id || reply.pending) return;
+    stopNext();
+    if (!reply.draft) return notify(tr('生成失败，请检查 Codex 登录状态和额度后重试','Generation failed. Check Codex sign-in and quota, then retry.'));
+    stage(reply.draft);
+  }
   function renderSideLabels() {
     sideTitle.textContent=tr('BTW · 临时侧聊','BTW · Side chat');
     exit.title=tr('关闭并清空侧聊','Close and clear side chat');
@@ -295,6 +354,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     const language=tr('zh-CN','en');
     if (host.lang===language) return;
     host.lang=language;
+    renderNext();
     dashboard.localize();
     closeMenu();hide(tip);
     menu.replaceChildren();sub.replaceChildren();
@@ -307,7 +367,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
   function mount(found,theme,data,mounted=true) {
     const id=conversationId(found);
     if (!found || thread!==id || current?.box!==found.box || current?.projectId!==found.projectId) {
-      closeMenu();parkSide();hide(tip);
+      stopNext();closeMenu();parkSide();hide(tip);
       dashboard.close();
       host.remove();
     }
@@ -315,6 +375,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     if (!found) return;
     syncLanguage();
     usage.hidden=isPreview();
+    nextButton.hidden=isPreview();
     if (host.nextElementSibling!==found.box) found.box.before(host);
     if (host.dataset.theme!==theme) host.dataset.theme=theme;
     const matches=thread ? data?.thread===thread : found.projectId && data?.thread===null && found.projectId===data.projectId;
@@ -326,6 +387,8 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
       scope=local?.scope;
     }
     available=local?.available;
+    nextTurn=local?.nextTurn;
+    syncNext(local,mounted);
     sideScope=local?.sideScope;
     if (session && !isPreview() && (!available || sideScope!==session.scope)) parkSide();
     if (!session) restoreSide();
@@ -355,8 +418,8 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     const action=repositories.take();
     return action && action.scope===scope ? action : null;
   }
-  return {mount,syncLanguage,takeAction,parked:()=>Array.from(parked.values(),packet),
+  return {mount,syncLanguage,takeAction,nextPacket,syncNext,parked:()=>Array.from(parked.values(),packet),
     query:dashboard.query,receive:dashboard.receive,dispose(){
-      dashboard.close();clearTimeout(timer);events.abort();closeMenu();closeSide();parked.clear();host.remove();
+      dashboard.close();clearTimeout(timer);events.abort();stopNext();closeMenu();closeSide();parked.clear();host.remove();
     }};
 }
