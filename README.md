@@ -32,12 +32,13 @@ Hot updates cover the 1.x Node service and composer UI. The bootstrap (`src/inde
 
 This repository tracks the source snapshot. The running LaunchAgent and launcher scripts use the installed copy at `~/.gemini/antigravity/scratch/codex-context-dashboard`. Editing the checkout does not update that installation.
 
-The third-party modules and their licenses are excluded from Git. On this Mac, restore them in a fresh checkout from the matching installed version before running tests. The legacy adapter tests also require the older AGY modules.
+The renderer modules and their MIT licenses are included in `vendor/`. Verify them with:
 
 ```sh
-test ! -e vendor && cp -R "$HOME/.gemini/antigravity/scratch/codex-context-dashboard/vendor" ./vendor
 shasum -a 256 -c vendor.sha256
 ```
+
+The installed service remains separate from this checkout. The signed hot updater keeps the installed renderer files and checks their hashes. Changing these files requires an installer upgrade.
 
 ## Using the dashboard
 
@@ -97,3 +98,14 @@ The inline widgets are adapted from `wycocoyu/agy-context-dashboard` v1.0.33. Th
 ## Verification
 
 Use Node 22 or newer. Run `node --test test/*.test.js test/*.test.cjs`. The public loopback endpoint /api/status reports only the version and attachment state. The metrics, preview and refresh endpoints require a short-lived bearer token. The old single-chip renderer and the older AGY compatibility files are dormant and retained for rollback.
+
+## Syncing the AGY renderer
+
+After AGY accepts a Pulse release, use its local acceptance receipt to check the installed renderer. The receipt must contain the version, `accepted: true`, and SHA-256 hashes in `files` for the four CommonJS modules.
+
+```sh
+node scripts/sync-agy-renderer.mjs --version X.Y.Z --receipt /path/to/receipt.json
+node scripts/sync-agy-renderer.mjs --version X.Y.Z --receipt /path/to/receipt.json --apply
+```
+
+The default is a dry run. Apply updates the checkout after checking hashes and building the adapter. Review the diff, confirm the upstream license, and run the tests before committing. The script uses the existing MIT notice. A renderer change requires an installer upgrade because the signed hot updater retains the installed vendor files.

@@ -12,7 +12,15 @@
 
 # Dependencies and caches
 node_modules/
-/vendor/
+/vendor/*
+!/vendor/agy/
+!/vendor/agy-*/
+/vendor/agy/*
+/vendor/agy-*/*
+!/vendor/agy/LICENSE
+!/vendor/agy/*.cjs
+!/vendor/agy-*/LICENSE
+!/vendor/agy-*/*.cjs
 .cache/
 .npm/
 .pnpm-store/
