@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -7,16 +7,34 @@ import { createInterface } from 'node:readline';
 const cli = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex';
 const env = { HOME:process.env.HOME, PATH:'/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin', LANG:'en_US.UTF-8' };
 
+function directory(cwd) {
+  if (typeof cwd !== 'string' || !path.isAbsolute(cwd) || cwd === '/') return null;
+  try {
+    const canonical = fs.realpathSync(cwd);
+    return canonical !== '/' && fs.statSync(canonical).isDirectory() ? canonical : null;
+  } catch { return null; }
+}
+
+// Before the first send there is no rollout. Resolve only the ID, never a
+// renderer-supplied path, sidebar label or previously visited checkout.
+export function projectDirectory(id, db=path.join(env.HOME,'.codex','.codex-global-state.sqlite')) {
+  if (typeof id !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) return null;
+  try {
+    const raw = execFileSync('/usr/bin/sqlite3', ['-init','/dev/null','-readonly',db,
+      "SELECT value FROM settings WHERE scope='global' AND key='local-projects'"], {
+      encoding:'utf8', timeout:750, stdio:['ignore','pipe','ignore'], env,
+    });
+    const project = JSON.parse(raw)[id];
+    const roots = project?.rootPaths;
+    return project?.id === id && Array.isArray(roots) && roots.length === 1 ? directory(roots[0]) : null;
+  } catch { return null; }
+}
+
 export function activeDirectory(monitor,thread) {
   if (!thread) return null;
   for (const [file,{parsed}] of monitor.cache) {
     if (parsed.threadId !== thread || !file.endsWith('-'+thread+'.jsonl')) continue;
-    const cwd = parsed.cwd;
-    if (typeof cwd !== 'string' || !path.isAbsolute(cwd) || cwd === '/') return null;
-    try {
-      const canonical = fs.realpathSync(cwd);
-      return canonical !== '/' && fs.statSync(canonical).isDirectory() ? canonical : null;
-    } catch { return null; }
+    return directory(parsed.cwd);
   }
   return null;
 }

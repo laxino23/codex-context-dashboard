@@ -31,15 +31,16 @@ export function repoMenu({git,gh,branch,repoLabel,icon,add,panel,show,hide,opene
     pop.replaceChildren();
     const head=add(pop,'header');
     if (anchor===git) {
+      const editable=!!getThread();
       tint(pop,'muted');
-      add(head,'span',tr(repo.name+' · 切换分支','Switch branch')).title=repo.name;
+      add(head,'span',editable ? tr(repo.name+' · 切换分支','Switch branch') : tr('本地分支 · 只读','Local branches · Read only')).title=repo.name;
       button(head,tr('复制','Copy'),()=>copy(repo.branch));
-      button(head,tr('刷新','Refresh'),e=>send(e,'refresh'));
+      if (editable) button(head,tr('刷新','Refresh'),e=>send(e,'refresh'));
       const list=add(pop,'div','','refs');
       for (const {ref,busy} of repo.branches) {
         const current=ref===repo.branch;
         const btn=button(list,'',e=>current ? close() : send(e,'switch',ref));
-        btn.disabled=busy;
+        btn.disabled=busy || !editable;
         tint(btn,current?'gold':'muted');
         btn.title=busy?tr('已被其他工作树使用','In use by another worktree'):ref;
         if (current) btn.className='selected';
@@ -48,6 +49,7 @@ export function repoMenu({git,gh,branch,repoLabel,icon,add,panel,show,hide,opene
         tint(add(btn,'b',busy?'WT':tag(ref)),main(ref)?'green':'muted');
         add(btn,'strong',current?'✓':'');
       }
+      if (!editable) return position(pop,anchor);
       add(pop,'hr');
       const foot=add(pop,'footer'),input=add(foot,'input');
       input.type='text';
@@ -92,24 +94,31 @@ export function repoMenu({git,gh,branch,repoLabel,icon,add,panel,show,hide,opene
   }
   git.onclick=()=>toggle(git);
   gh.onclick=()=>toggle(gh);
-  function update(next,notice) {
-    const state=tr('zh','en')+JSON.stringify(next);
+  function update(next,notice,checking=false) {
+    const editable=!!getThread();
+    const state=tr('zh','en')+editable+checking+JSON.stringify(next);
     if (lastState!==state) {
       lastState=state;
       repo=next;
       git.querySelector('b').textContent=repo?.git?tag(repo.branch):repo?'NO GIT':'GIT';
       gh.querySelector('b').textContent=repo?.github || !repo?'GH':'NO GH';
-      branch.textContent=repo ? repo.branch || tr('无 Git','No Git') : tr('未识别','Unknown');
-      repoLabel.textContent=repo ? repo.github || tr('无 GitHub','No GitHub') : tr('未识别','Unknown');
+      const empty=checking ? tr('检测中','Checking…') : tr('未识别','Unknown');
+      git.disabled=gh.disabled=checking;
+      branch.textContent=repo ? repo.branch || tr('无 Git','No Git') : empty;
+      repoLabel.textContent=repo ? repo.github || tr('无 GitHub','No GitHub') : empty;
       tint(git,repo?.git?(main(repo.branch)?'green':'orange'):'muted');
       tint(gh,repo?.github?'violet':'muted');
       git.classList.toggle('linked',!!repo?.git);
       gh.classList.toggle('linked',!!repo?.github);
       count.textContent=repo?.dirty>0?'·'+repo.dirty:'';
       sync.textContent=repo?.sync?String(repo.sync.files):'';
-      git.title=repo?.git ? repo.branch+tr(' · 未提交改动 ',' · Changed files: ')+(repo.dirty??tr('未知','unknown'))+tr(' · 切换分支',' · Switch branch'):tr('生成本地 Git 提示词','Draft a local Git prompt');
+      const action=editable?tr(' · 切换分支',' · Switch branch'):tr(' · 只读',' · Read only');
+      git.title=repo?.git ? repo.branch+tr(' · 未提交改动 ',' · Changed files: ')+(repo.dirty??tr('未知','unknown'))+action:tr('生成本地 Git 提示词','Draft a local Git prompt');
       gh.title=repo?.github ? repo.github+' · '+(repo.sync?tr('本地提交与上游跟踪分支相差 ','Files differing from upstream: ')+repo.sync.files+tr(' 个文件',''):tr('未设上游或无法比较','Upstream comparison unavailable')):tr('生成 GitHub 提示词','Draft a GitHub prompt');
-      for (const btn of [git,gh]) btn.setAttribute('aria-label',btn.title);
+      for (const btn of [git,gh]) {
+        if (checking) btn.title=empty;
+        btn.setAttribute('aria-label',btn.title);
+      }
       if (anchor && (!repo?.git || (anchor===gh && !repo.github))) close();
       if (anchor) render();
     }

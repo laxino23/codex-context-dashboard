@@ -1,4 +1,4 @@
-// Only stable numerical identifiers are taken from host component props.
+// Only stable identifiers are passed from host component props to the service.
 export function installDesktop(version, factories, setMarkup, initialPrefs) {
   window.__codexQuota?.dispose();
   window.__agPulseDispose?.();
@@ -9,20 +9,34 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     let top = fiber;
     while (top?.return) top = top.return;
     if (fiber?.alternate && top?.stateNode?.current === top?.alternate) fiber = fiber.alternate;
-    let thread, turn;
+    let thread, turn, project, hostId;
     for (let depth = 0; fiber && depth < 55; depth++, fiber = fiber.return) {
       const props = fiber.memoizedProps;
       if (!props) continue;
       if (!thread) thread = [props.conversationId, props.threadId].find(valid);
+      if (!thread) {
+        hostId ??= props.executionTargetHostId;
+        project ??= props.selectedProject;
+      }
       if (!turn && valid(props.turnId)) turn = props.turnId;
       if (thread && turn) break;
     }
     const key = el?.closest('[data-turn-key]')?.dataset.turnKey?.split(':turn:')[1];
-    return { thread, turn: turn || (valid(key) ? key : null) };
+    const projectId = !thread && hostId === 'local' && project?.type === 'local' && valid(project.projectId)
+      ? project.projectId : null;
+    return { thread, projectId, turn: turn || (valid(key) ? key : null) };
   }
   const style = document.createElement('style');
   style.id = 'codex-pulse-layout';
   style.textContent = `
+    /* The floating summary shifts both columns by half its reserved width.
+       Spend the empty right margin first, preserving native clearance on narrow panes. */
+    [data-codex-composer-reference-drop-target]:has([data-summary-panel-variant])
+      .thread-scroll-container:has(.thread-composer-column [data-composer-leading-controls]) > [class*="shiftWithTranscript-"] {
+      --codex-shift:var(--thread-content-x,0px);
+      --codex-column:var(--thread-content-responsive-max-width,var(--thread-content-max-width));
+      translate:clamp(var(--codex-shift),calc((100% - var(--codex-column)) / 2 + 2 * var(--codex-shift) - 12px),0px)!important;
+    }
     [data-codex-pulse-row] > [data-composer-leading-controls] > :has([data-composer-navigation-target=permissions]) {order:3!important;flex:0 0 auto!important}
     [data-codex-pulse-row] [data-codex-model-wrapper] {order:1!important;flex:0 0 auto!important}
     [data-codex-pulse-row] [class*="FooterActions"] {order:4!important;margin-inline-start:0!important}
@@ -222,8 +236,9 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
       surface.repairStrip?.(row);
     }
     const mounted=stripReady(row);
+    if (found) found.projectId=identity(found.box).projectId;
     const side=quick.mount(found,theme(),snapshot?.local,mounted);
-    const result = { insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), side, parked:mounted ? quick.parked() : [], version, mounted, thread:conversationId(found), refresh, changes };
+    const result = { insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), side, parked:mounted ? quick.parked() : [], version, mounted, thread:conversationId(found), projectId:found?.projectId, refresh, changes };
     refresh = false;
     changes = {};
     return result;

@@ -10,9 +10,9 @@ import { SessionMonitor } from './session-parser.js';
 import { AgyMetricsAdapter, mapQuotaGroups } from './agy-adapter.js';
 
 import { repositoryLookup } from './repository.js';
-import { activeDirectory, SideChats } from './local-tools.js';
+import { activeDirectory, projectDirectory, SideChats } from './local-tools.js';
 const readRepo=repositoryLookup();
-const version = '1.3.1';
+const version = '1.3.2';
 const args = process.argv.slice(2);
 const portArg = (key, fallback) => args.includes(key) ? Number(args[args.indexOf(key) + 1]) : fallback;
 const store = new QuotaStore();
@@ -41,7 +41,13 @@ const onRpc = (_type, status) => {
     {cdp,monitor,quota,thread:status.thread}) : undefined;
   const cwd=activeDirectory(monitor,status.thread);
   const chat=side.poll(status.thread,cwd,status.side,status.parked);
-  if (!status.thread) { clearWorkspace(); return {...metrics,insights}; }
+  if (!status.thread) {
+    clearWorkspace();
+    const {projectId}=status;
+    // Drafts may show a repository but never receive a branch or BTW scope.
+    const local=projectId ? {thread:null,projectId,...readRepo(projectDirectory(projectId))} : undefined;
+    return {...metrics,insights,local};
+  }
   last = metrics;
   if (workspace?.thread!==status.thread || workspace?.cwd!==cwd) {
     workspace={thread:status.thread,cwd,scope:randomUUID()};

@@ -13,7 +13,7 @@ lsof() {
   [[ "$LISTEN" == yes ]]
 }
 ps() { if [[ "$LIVE" == yes ]]; then echo /Applications/ChatGPT.app/Contents/MacOS/ChatGPT; fi; }
-curl() { echo '{"version":"1.3.1","cdp":{"connected":'\${CONNECTED:-true}',"mounted":'\${MOUNTED:-true}'}}'; }
+curl() { echo '{"version":"1.3.2","cdp":{"connected":'\${CONNECTED:-true}',"mounted":'\${MOUNTED:-true}'}}'; }
 open() { echo "OPEN $*"; }
 osascript() { echo QUIT; return 1; }
 node() { [[ "$OWNER" == yes ]]; }

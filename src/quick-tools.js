@@ -306,7 +306,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
   }
   function mount(found,theme,data,mounted=true) {
     const id=conversationId(found);
-    if (!found || thread!==id || current?.box!==found.box) {
+    if (!found || thread!==id || current?.box!==found.box || current?.projectId!==found.projectId) {
       closeMenu();parkSide();hide(tip);
       dashboard.close();
       host.remove();
@@ -317,7 +317,8 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     usage.hidden=isPreview();
     if (host.nextElementSibling!==found.box) found.box.before(host);
     if (host.dataset.theme!==theme) host.dataset.theme=theme;
-    const local=data?.thread===thread?data:null;
+    const matches=thread ? data?.thread===thread : found.projectId && data?.thread===null && found.projectId===data.projectId;
+    const local=matches ? data : null;
     if (scope!==local?.scope) {
       if (repositories.isOpen()) {
         closeMenu();notify(tr('项目连接已变化，请重新打开','Project connection changed. Please reopen.'));
@@ -332,7 +333,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     if (session && !opened(side)) show(side);
     const next=isPreview()?{git:false}:local?.repository;
     repo=next;
-    repositories.update(repo,local?.notice);
+    repositories.update(repo,local?.notice,!!found.projectId && !local);
     accept(local?.reply);
     if (opened(menu)) {position(menu,prompts);if(opened(sub))position(sub,menu,true);}
     if (!session || !mounted) return null;
