@@ -16,6 +16,7 @@ nav button>span:last-child svg{width:11px;height:11px}
 nav button[aria-expanded=true]>span:last-child svg{transform:rotate(180deg)}
 nav strong:empty,nav .name:empty{display:none}
 #git strong{font-size:10px;line-height:16px;padding:0 5px;color:var(--orange);background:color-mix(in srgb,var(--orange) 11%,transparent);border-radius:6px}
+#update{background:color-mix(in srgb,var(--tone) 10%,transparent)}
 #next{background:color-mix(in srgb,var(--tone) 10%,transparent)}
 #next:hover{background:color-mix(in srgb,var(--tone) 17%,transparent)}
 nav button[hidden],:host([data-empty]) nav{display:none}
@@ -74,7 +75,7 @@ footer button{background:color-mix(in srgb,var(--sky) 16%,transparent);margin-le
 #next[aria-busy=true] svg{border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%}
 #next[aria-busy=true] path{display:none}
 @media(prefers-reduced-motion:no-preference){
-  :is(#next,#update)[aria-busy=true] svg{animation:next-spin .85s linear infinite}
+  #next[aria-busy=true] svg{animation:next-spin .85s linear infinite}
   @keyframes next-spin{to{transform:rotate(360deg)}}
 }
 @container(max-width:650px){nav .name{display:none}}

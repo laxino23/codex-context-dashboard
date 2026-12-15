@@ -102,7 +102,7 @@ test('composer stays aligned and draft repositories never cross project boundari
       props.executionTargetHostId='local';
       props.threadId=b;
       check(!api.status().projectId && box.querySelector('.ProseMirror').textContent==='Draft');
-      api.update({local:{thread:b,scope:a,nextTurn:crypto.randomUUID(),available:true,sideScope:a,
+      api.update({dashboardUpdate:{phase:'ready'},local:{thread:b,scope:a,nextTurn:crypto.randomUUID(),available:true,sideScope:a,
         repository:{git:true,branch:'feature/'+'x'.repeat(80),branches:[],github:'org/repo',dirty:1234}}});
       api.status();
       for (const width of [280,350,376,420,421,460,491,580,651,736]) {

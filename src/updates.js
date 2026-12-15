@@ -82,12 +82,13 @@ export async function stageUpdate({root,sha,state}) {
 }
 
 export function updater(release,reload,stage=stageUpdate) {
-  let phase='waiting', checked=0, ready, healthy=0;
+  let phase='waiting', checked=0, ready, healthy=0, installAfter;
   async function check() {
     if (phase==='checking' || ready || Date.now()-checked<30000) return;
     phase='checking';
     try {
       ready = await stage(release);
+      installAfter=undefined;
       phase = ready ? 'ready' : 'current';
     } catch (err) {
       phase='failed';
@@ -97,13 +98,16 @@ export function updater(release,reload,stage=stageUpdate) {
   return {
     info:()=>({phase,checked}),
     request:check,
-    tick(status) {
+    tick(status,now=Date.now()) {
       if (++healthy===3) release.confirm();
       if (healthy<3) return;
       if (!ready) {
         if (Date.now()-checked>=15*60000) void check();
         return;
       }
+      // Never restart on the same poll that first delivers the ready state.
+      if (status.updateNotice==='shown') installAfter ??= now+8000;
+      if (status.updateNotice!=='install' && (installAfter==null || now<installAfter)) return;
       if (!status.canReload || status.action || status.next || status.side || status.parked?.length ||
           Object.keys(status.changes || {}).length) return;
       try {

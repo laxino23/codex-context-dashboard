@@ -49,7 +49,7 @@ export async function start(release) {
     const insights = status.insights ? buildInsights(adapter.sessions,status.insights,
       {cdp,monitor,quota,thread:status.thread}) : undefined;
     if (updates) {
-      if (status.checkUpdate || status.insights?.checkUpdate) void updates.request();
+      if (status.insights?.checkUpdate) void updates.request();
       metrics.dashboardUpdate = updates.info();
       if (insights) insights.update = metrics.dashboardUpdate;
     }

@@ -76,46 +76,44 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
     el.style.left=Math.max(8,Math.min(left,innerWidth-w-8))+'px';
     el.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
   }
-  function notify(text,anchor=prompts) {
+  function notify(text,anchor=prompts,duration=3000) {
+    tip.toggleAttribute('data-update',anchor===update);
     clearTimeout(timer);
     tip.textContent=text;
     show(tip);
     position(tip,anchor);
-    timer=setTimeout(()=>hide(tip),3000);
+    timer=setTimeout(()=>hide(tip),duration);
   }
-  let updatePhase, requested=false, reportUpdate=false;
+  let updateReady=false, announced=false, installNow=false;
+  update.hidden=true;
   function renderUpdate() {
-    const busy=requested || updatePhase==='checking';
-    update.disabled=!updatePhase || busy;
-    update.setAttribute('aria-busy',String(busy));
     update.querySelector('b').textContent=tr('更新','Update');
-    update.title=(busy ? tr('正在检查更新…','Checking for updates…') :
-      tr('检查更新','Check for updates'))+' · v'+version;
+    update.title=tr('新版已就绪，点击立即安装','Update ready. Click to install now.');
     update.setAttribute('aria-label',update.title);
   }
-  update.onclick=()=>{
-    if (isPreview() || update.disabled) return;
-    closeMenu();
-    hide(tip);
-    requested=reportUpdate=true;
-    renderUpdate();
-  };
-  function takeUpdate() {
-    const check=requested;
-    requested=false;
-    return check;
-  }
   function syncUpdate(phase) {
-    if (requested || (phase===updatePhase && !reportUpdate)) return;
-    updatePhase=phase;
-    renderUpdate();
-    if (!reportUpdate || phase==='checking' || phase==='waiting') return;
-    reportUpdate=false;
-    if (update.hidden || !update.isConnected) return;
-    const result=phase==='current' ? tr('已是最新版本','Up to date')+' · v'+version :
-      phase==='ready' ? tr('更新已就绪，工具栏空闲时自动安装','Update ready. Installing when idle.') :
-      tr('更新检查失败，稍后再试','Update check failed. Try again later.');
-    notify(result,update);
+    const ready=phase==='ready';
+    if (ready===updateReady) return;
+    updateReady=ready;
+    announced=installNow=false;
+    syncTools();
+    if (!ready && tip.hasAttribute('data-update')) hide(tip);
+  }
+  update.onclick=()=>{
+    if (!updateReady || update.hidden || isPreview()) return;
+    closeMenu();
+    installNow=true;
+    notify(tr('工具栏空闲后立即安装','Installing as soon as the toolbar is idle.'),update);
+  };
+  function updateNotice(idle) {
+    if (!updateReady || isPreview()) return;
+    if (installNow || update.hidden) return 'install';
+    if (!announced && idle && !document.hidden && update.getClientRects().length && !opened(tip)) {
+      notify(tr('新版已就绪，即将自动安装。无需关闭 Codex。',
+        'Update ready. Installing shortly. Codex stays open.'),update,8000);
+      announced=true;
+    }
+    if (announced) return 'shown';
   }
   let confirmDraft;
   function closeMenu(){
@@ -475,13 +473,13 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
   const appearance=new MutationObserver(syncAppearance);
   function syncTools() {
     const {quickOrder,quickHidden}=getTools();
-    const key=JSON.stringify([quickOrder,quickHidden,isPreview()]);
+    const key=JSON.stringify([quickOrder,quickHidden,isPreview(),updateReady]);
     if (key===lastTools) return;
     lastTools=key;
     const visible=[];
     for (const id of quickOrder) {
       const button=root.getElementById(id);
-      button.hidden=quickHidden.includes(id) || (isPreview() && (button===usage || button===nextButton || button===update));
+      button.hidden=quickHidden.includes(id) || (button===update && !updateReady) || (isPreview() && (button===usage || button===nextButton || button===update));
       button.removeAttribute('data-split');
       nav.append(button);
       if (!button.hidden) visible.push(button);
@@ -563,7 +561,7 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
     const action=repositories.take();
     return action && action.scope===scope ? action : null;
   }
-  return {mount,syncLanguage,syncTools,takeAction,takeUpdate,syncUpdate,nextPacket,syncNext,parked:()=>Array.from(parked.values(),packet),
+  return {mount,syncLanguage,syncTools,takeAction,updateNotice,syncUpdate,nextPacket,syncNext,parked:()=>Array.from(parked.values(),packet),
     canReload:()=>!session && !parked.size && !pending && !dashboard.isOpen() && !opened(menu) && !repositories.isOpen(),
     query:dashboard.query,receive:dashboard.receive,dispose(){
       syncCaptions(null);

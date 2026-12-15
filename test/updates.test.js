@@ -40,12 +40,29 @@ test('one background check, deferred while panels, actions or drafts are active'
   assert.equal(checks,1);
   await Promise.resolve();
   assert.equal(updates.info().phase,'ready');
-  for (const busy of [{canReload:false},{side:{}},{next:{}},{action:{}},{parked:[{}]},{changes:{language:'en'}}])
-    updates.tick({...idle,...busy});
+  updates.tick(idle,1000);
   assert.equal(reloads,0);
-  updates.tick(idle);
+  updates.tick({...idle,updateNotice:'shown'},2000);
+  updates.tick({...idle,updateNotice:'shown'},9999);
+  assert.equal(reloads,0);
+  for (const busy of [{canReload:false},{side:{}},{next:{}},{action:{}},{parked:[{}]},{changes:{language:'en'}}])
+    updates.tick({...idle,updateNotice:'shown',...busy},10000);
+  assert.equal(reloads,0);
+  updates.tick({...idle,updateNotice:'shown'},10000);
   assert.equal(reloads,1);
   assert.equal(readRelease(root).pending,head);
+});
+
+test('install now skips the notice delay but still waits for idle',async t=>{
+  const root=installation(t);
+  let reloads=0;
+  const updates=updater(bootRelease(root),()=>reloads++,async()=>head);
+  for(let i=0;i<3;i++) updates.tick({canReload:true});
+  await Promise.resolve();
+  updates.tick({updateNotice:'install',canReload:false});
+  assert.equal(reloads,0);
+  updates.tick({updateNotice:'install',canReload:true});
+  assert.equal(reloads,1);
 });
 
 test('offline checks keep the service and throttle retry requests',async t=>{

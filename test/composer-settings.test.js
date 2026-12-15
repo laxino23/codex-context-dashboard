@@ -121,16 +121,25 @@ for (const language of ['zh-CN','en']) {
         window.__agPulseSurface.metricsReady();
         await wait();
         const shortcut=q.querySelector('#update');
+        check(shortcut.hidden && !shortcut.offsetWidth,'no initial update flash');
+        for (const phase of ['waiting','checking','failed','current']) {
+          api.update({...metrics,dashboardUpdate:{phase}});
+          check(shortcut.hidden && !shortcut.offsetWidth && !api.status().updateNotice,'quiet '+phase);
+        }
+        api.update({...metrics,dashboardUpdate:{phase:'ready'}});
         const adjacent=()=>rect(q.querySelector('#next')).left-rect(shortcut).right;
-        check(shortcut.nextElementSibling.id==='next' && adjacent()>=0 && adjacent()<=5,'update beside Next');
-        api.update({...metrics,dashboardUpdate:{phase:'current'}});
-        check(shortcut.textContent===(zh?'更新':'Update') && !shortcut.disabled,'update label');
+        check(!shortcut.hidden && shortcut.nextElementSibling.id==='next' && adjacent()>=0 && adjacent()<=5,'update beside Next');
+        check(shortcut.textContent===(zh?'更新':'Update'),'update label');
+        const tip=q.querySelector('#tip');
+        check(api.status().updateNotice==='shown' && tip.matches(':popover-open') &&
+          tip.textContent.includes(zh?'新版已就绪':'Update ready'),'automatic update notice');
+        tip.hidePopover();
+        api.update({...metrics,dashboardUpdate:{phase:'ready'}});
+        check(api.status().updateNotice==='shown' && !tip.matches(':popover-open'),'notice shown once');
         shortcut.click();
-        check(shortcut.disabled && api.status().checkUpdate && !api.status().checkUpdate,'one manual update check');
-        api.update({...metrics,dashboardUpdate:{phase:'checking'}});
-        check(shortcut.disabled,'checking');
+        check(api.status().updateNotice==='install','install now');
         api.update({...metrics,dashboardUpdate:{phase:'current'}});
-        check(!shortcut.disabled && q.querySelector('#tip').textContent.includes(zh?'已是最新版本':'Up to date'),'update feedback');
+        check(shortcut.hidden && !tip.matches(':popover-open'),'remove button and notice');
         check(api.status().canReload,'idle dashboard can update');
         q.querySelector('#usage').click();
         q.querySelector('[data-control=health]').click();
