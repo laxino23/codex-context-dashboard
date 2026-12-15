@@ -4,7 +4,6 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
   const host=document.createElement('div');
   host.dataset.codexQuick='';
   const root=host.attachShadow({mode:'open'});
-  const by=id=>root.getElementById(id);
   const add=(parent,tag,text='',cls='')=>{
     const el=document.createElement(tag);
     if (text) el.textContent=text;
@@ -24,28 +23,21 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
   const icon=(el,id)=>markup(add(el,'span'),'<svg viewBox="0 0 24 24">'+icons[id]+'</svg>');
   const tint=(el,name)=>el.style.setProperty('--tone','var(--'+name+')');
   const nav=add(root,'nav');
-  function pill(id,name,glyph,tone,title) {
+  function toolButton(id,glyph,tone='muted') {
     const btn=add(nav,'button');
     btn.id=id;
-    btn.title=title;
-    btn.setAttribute('aria-label',title);
     btn.type='button';
     tint(btn,tone);
-    add(btn,'em');
     icon(btn,glyph);
-    add(btn,'b',name);
+    add(btn,'b');
     return btn;
   }
-  const git=pill('git','GIT','branch','muted',tr('生成本地 Git 提示词','Draft a local Git prompt'));
-  add(nav,'i');
-  const gh=pill('github','GH','github','muted',tr('生成 GitHub 提示词','Draft a GitHub prompt'));
-  const usage=pill('usage','','bars','green','');
-  const btw=pill('btw','BTW','branch','sky',tr('临时侧聊 · 不带主聊历史','Temporary side chat without main chat history'));
-  add(nav,'i');
-  const nextButton=pill('next','','next','violet','');
-  const prompts=pill('prompts','PROMPTS','star','gold',tr('快捷指令','Quick prompts'));
+  const git=toolButton('git','branch');
+  const branch=add(git,'span','','name');
+  const usage=toolButton('usage','bars');
+  const nextButton=toolButton('next','next','violet');
+  const prompts=toolButton('prompts','star');
   icon(prompts,'down');
-  const branch=add(git,'span',tr('检测中','Checking…'),'name'),repoLabel=add(gh,'span',tr('检测中','Checking…'),'name');
   const panel=(id,cls='panel')=>{
     const el=add(root,'section','',cls);
     el.id=id;
@@ -112,13 +104,11 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     input.disabled=!!session.pending;
     send.disabled=false;
     renderSideLabels();
-    btw.setAttribute('aria-expanded','true');
     show(side);
     log.scrollTop=session.scroll;
   }
   function closeSide(){
     hide(side);
-    btw.setAttribute('aria-expanded','false');
     session=null;
     log.replaceChildren();
     input.value='';
@@ -215,11 +205,9 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     input.disabled=isPreview();
     send.disabled=isPreview();
     renderSideLabels();
-    btw.setAttribute('aria-expanded','true');
     show(side);
     input.focus();
   }
-  btw.onclick=openSide;
   function submit(event) {
     if (!event.isTrusted || !session || isPreview() || conversationId(current)!==thread) return;
     if (session.pending) { closeSide(); return; }
@@ -339,7 +327,7 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     show(menu);
     position(menu,prompts);
   };
-  const repositories=repoMenu({git,gh,branch,repoLabel,icon,add,panel,show,hide,opened,tint,position,notify,closeMenu,stage,tr,commands:promptsFor,
+  const repositories=repoMenu({git,branch,icon,add,panel,show,hide,opened,tint,position,notify,closeMenu,stage,tr,commands:promptsFor,
     getScope:()=>scope,getThread:()=>conversationId(current)===thread?thread:null});
   const dashboard=insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu});
   const events=new AbortController();
@@ -347,7 +335,11 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     if (!e.composedPath().includes(host)) closeMenu();
   },{capture:true,signal:events.signal});
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape' && (opened(menu)||repositories.isOpen())){e.preventDefault();e.stopPropagation();closeMenu();prompts.focus();}
+    if (e.key==='Escape' && (opened(menu)||repositories.isOpen())) {
+      e.preventDefault();e.stopPropagation();
+      const trigger=repositories.isOpen()?git:prompts;
+      closeMenu();trigger.focus();
+    }
   },{capture:true,signal:events.signal});
   window.addEventListener('resize',closeMenu,{signal:events.signal});
   function syncLanguage() {
@@ -358,9 +350,9 @@ export function quickTools({insightsPanel,prefs,save,version,repoMenu,markup,com
     dashboard.localize();
     closeMenu();hide(tip);
     menu.replaceChildren();sub.replaceChildren();
-    btw.title=tr('临时侧聊 · 不带主聊历史','Temporary side chat without main chat history');
     prompts.title=tr('快捷指令','Quick prompts');
-    for (const btn of [btw,prompts]) btn.setAttribute('aria-label',btn.title);
+    prompts.querySelector('b').textContent=tr('指令','Prompts');
+    prompts.setAttribute('aria-label',prompts.title);
     renderSideLabels();
     repositories.update(repo);
   }

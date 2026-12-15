@@ -87,17 +87,36 @@ test('composer stays aligned and draft repositories never cross project boundari
       check(api.status().projectId===a);
       api.update({local:{thread:null,projectId:a,repository:{git:true,branch:'main',github:'org/repo',branches:[]}}});
       api.status();
-      check(root.querySelector('#github').textContent.includes('org/repo'));
+      check(root.querySelectorAll('nav button').length===4 && !root.querySelector('#github'));
+      check(root.querySelector('#git').title.includes('org/repo'));
       root.querySelector('#git').click();
+      check(root.querySelector('#repository').textContent.includes('org/repo'));
+      check(root.querySelector('#repository').textContent.includes('Open on GitHub'));
       check(!root.querySelector('#repository input'));
       props.selectedProject.projectId=b;
-      check(api.status().projectId===b && !root.querySelector('nav').textContent.includes('org/repo'));
+      check(api.status().projectId===b && !root.querySelector('#git').title.includes('org/repo'));
+      check(!root.querySelector('#repository').textContent && !root.querySelector('#repository:popover-open'));
       check(root.querySelector('#git').disabled);
       props.executionTargetHostId='remote';
       check(!api.status().projectId);
       props.executionTargetHostId='local';
       props.threadId=b;
       check(!api.status().projectId && box.querySelector('.ProseMirror').textContent==='Draft');
+      api.update({local:{thread:b,scope:a,nextTurn:crypto.randomUUID(),available:true,sideScope:a,
+        repository:{git:true,branch:'feature/'+'x'.repeat(80),branches:[],github:'org/repo',dirty:1234}}});
+      api.status();
+      for (const width of [280,350,460,580,736]) {
+        root.host.style.width=width+'px';
+        check(root.querySelector('nav').scrollWidth<=width);
+      }
+      root.querySelector('#prompts').click();
+      const btw=[...root.querySelectorAll('#menu button')].find(btn=>btn.textContent.startsWith('BTW'));
+      btw.click();
+      check(root.querySelector('#side:popover-open'));
+      root.querySelector('#side header button').click();
+      box.querySelector('.ProseMirror').textContent='';
+      root.querySelector('#next').click();
+      check(!api.status().next);
       api.dispose();
       document.body.replaceChildren('passed');
     </script>`);

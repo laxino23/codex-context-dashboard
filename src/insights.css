@@ -1,7 +1,4 @@
 #usage[hidden],#insights [hidden]{display:none}
-#usage em{display:none}
-@container(max-width:560px){#usage b{display:none}nav #usage>span:has(svg){display:flex}}
-@container(max-width:355px){nav button{gap:2px;padding-inline:3px}nav #usage{padding-inline:5px}}
 #insights{
   width:min(920px,96vw);height:min(660px,92vh);max-width:none;max-height:none;
   padding:0;border:1px solid color-mix(in srgb,var(--gold) 54%,var(--line));

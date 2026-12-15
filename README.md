@@ -1,6 +1,6 @@
 # Codex Dashboard for ChatGPT Desktop
 
-[Codex Dashboard](https://github.com/laxino23/codex-context-dashboard) adds usage, quota and Git controls to the ChatGPT Desktop composer on macOS. The GitHub icons on dashboard cards open this repository. The GitHub control on the left opens the current project. Use [Issues](https://github.com/laxino23/codex-context-dashboard/issues) for feedback. No ChatGPT application files are modified.
+[Codex Dashboard](https://github.com/laxino23/codex-context-dashboard) adds usage, quota and Git controls to the ChatGPT Desktop composer on macOS. The GitHub icons on dashboard cards open this repository. The GitHub section of the Code menu opens the current project. Use [Issues](https://github.com/laxino23/codex-context-dashboard/issues) for feedback. No ChatGPT application files are modified.
 
 ## Language
 
@@ -34,7 +34,7 @@ The dashboard checks the active composer row and its inner bar. Three consecutiv
 
 ## Usage and diagnostics
 
-Choose **Usage** (用量) beside BTW. The five sections show the overview, sessions, requests, models and health. **Layout** switches between tabs and a scrollable view. Multiple sections can stay open. The layout and open sections persist across launches. The original cache card still opens its historical charts.
+Choose **Usage** (用量) beside Code. The five sections show the overview, sessions, requests, models and health. **Layout** switches between tabs and a scrollable view. Multiple sections can stay open. The layout and open sections persist across launches. The original cache card still opens its historical charts.
 
 - Filter by today, the last seven calendar days, this month or all time (UTC+8). The daily chart displays up to seven days. The account quota always refers to the current account and current limit window.
 - Select a session for its requests. Session aliases change when the service restarts. Tables show ten rows per page. Input includes cache reads. Request records use per-request usage, never the cumulative turn counter. Logs with only a cumulative total count on their last activity date and have no individual request rows.
@@ -48,15 +48,15 @@ In a new local project chat, the dashboard matches the selected project ID to a 
 
 When the floating summary is visible, the dashboard keeps the transcript and composer centered together while there is room for both the conversation and the summary. Narrow panes retain the space needed for the summary. Opening a file panel is unnecessary.
 
-The left chips show local Git changes and the configured GitHub remote. Missing integrations insert a prompt. The branch menu copies the active branch name, refreshes local data, switches a clean checkout, or creates a branch. Never force-switch, auto-stash, fetch or push. Repositories with custom local conversion filters require a manual check. Counts refresh every ten seconds. The Git count includes untracked files and counts a staged file with further edits once. The GitHub count compares files in HEAD and the locally cached upstream commit. Its menu shows commit divergence.
+**Code** (代码) combines Git and GitHub on the left. The toolbar shows the changed file count and, when space permits, the current branch. Open the menu for branch details and GitHub actions. Missing integrations offer setup prompts. The branch section copies the active branch name, refreshes local data, switches a clean checkout, or creates a branch. Never force-switch, auto-stash, fetch or push. Repositories with custom local conversion filters require a manual check. Counts refresh every ten seconds. The Git count includes untracked files and counts a staged file with further edits once. The GitHub count compares files in HEAD and the locally cached upstream commit. Its menu shows commit divergence.
 
-BTW opens a temporary read-only panel. Only pressing Send or Enter in that panel runs the bundled Codex CLI with --ephemeral and the matched local working directory. It uses the signed-in account and consumes quota. The CLI receives only the new question and up to six earlier questions and answers from this panel, subject to a size limit. It can read project files. Switching chats hides the panel. Returning to that chat restores its messages, draft and pending answer without stealing focus. Questions can finish in the background. Different chats have separate panels even in the same project. Closing or stopping a panel clears only that panel. Side chats live in memory only. A change of project directory clears the affected panel. A desktop connection loss or restart clears the service sessions. Git actions still require the original active project connection. No question is submitted from the HTTP preview.
+**Prompts → BTW** (指令 → BTW) opens a temporary read-only panel on the right. Only pressing Send or Enter in that panel runs the bundled Codex CLI with --ephemeral and the matched local working directory. It uses the signed-in account and consumes quota. The CLI receives only the new question and up to six earlier questions and answers from this panel, subject to a size limit. It can read project files. Switching chats hides the panel. Returning to that chat restores its messages, draft and pending answer without stealing focus. Questions can finish in the background. Different chats have separate panels even in the same project. Closing or stopping a panel clears only that panel. Side chats live in memory only. A change of project directory clears the affected panel. A desktop connection loss or restart clears the service sessions. Git actions still require the original active project connection. No question is submitted from the HTTP preview.
 
 **Next** (下一步) drafts one follow-up in the empty main composer. Click it after a reply finishes, review or edit the text, then press Enter to send it yourself. It uses the dashboard language and prioritizes the last reply's proposed next step. Clicking Cancel, typing, switching chats or starting another turn discards the pending draft. Existing drafts are left alone.
 
 Each generation uses the signed-in Codex account and consumes quota. Cancellation may still incur usage. The dashboard sends the latest completed assistant reply from the matched local session to Codex with drafting instructions. Long replies are limited to the first 1,500 and last 4,500 characters. It runs the ephemeral CLI from an empty temporary directory with low reasoning effort, read-only access and shell tools disabled. No generation runs on hover, in the HTTP preview or without a matching completed reply.
 
-PROMPTS stages handoff and clean-start instructions for review. After you send the handoff prompt, Codex must confirm that the same-title successor in the same project has actually taken over before archiving the source. The dashboard never archives a conversation itself.
+**Prompts** (指令) stages handoff and clean-start instructions for review. After you send the handoff prompt, Codex must confirm that the same-title successor in the same project has actually taken over before archiving the source. The dashboard never archives a conversation itself.
 
 ## Metrics
 
