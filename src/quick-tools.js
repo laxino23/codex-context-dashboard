@@ -523,6 +523,7 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
     return action && action.scope===scope ? action : null;
   }
   return {mount,syncLanguage,syncTools,takeAction,nextPacket,syncNext,parked:()=>Array.from(parked.values(),packet),
+    canReload:()=>!session && !parked.size && !pending && !dashboard.isOpen() && !opened(menu) && !repositories.isOpen(),
     query:dashboard.query,receive:dashboard.receive,dispose(){
       syncCaptions(null);
       appearance.disconnect();

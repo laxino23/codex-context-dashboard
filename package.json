@@ -1,6 +1,6 @@
 {
   "name": "codex-context-dashboard",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Codex Dashboard for ChatGPT Desktop on macOS.",
   "repository": "github:laxino23/codex-context-dashboard",
   "type": "module",

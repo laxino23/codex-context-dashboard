@@ -6,6 +6,7 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
   const keys=['overview','sessions','requests','models','health'];
   const titles=()=>[tr('概览','Overview'),tr('对话','Chats'),tr('请求','Requests'),tr('模型','Models'),tr('诊断','Diagnostics')];
   const name=key=>titles()[keys.indexOf(key)];
+  let checkUpdate=false;
   let active='overview', layout=prefs.usageLayout || 'tabs', range='week', session=null;
   const expanded=new Set(prefs.usageExpanded || ['overview','models']);
   let pages={}, seq=0, lastQuery=0, timer, data, signature, jump;
@@ -105,9 +106,11 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
     add(body,'p',tr('请检查后台服务，或从 Dock 启动器重新连接。','Check the service or reconnect using the Dock launcher.'),'empty');
   }
   function query() {
-    if (!dialog.open || Date.now()-lastQuery<10000) return;
+    if (!dialog.open || Date.now()-lastQuery<(data?.update?.phase==='checking' ? 2000 : 10000)) return;
     lastQuery=Date.now();
-    return {seq,range,session,...pages,sections:layout==='scroll'?[...expanded]:[active]};
+    const check=checkUpdate;
+    checkUpdate=false;
+    return {seq,range,session,checkUpdate:check,...pages,sections:layout==='scroll'?[...expanded]:[active]};
   }
   const qty=n=>n==null?'—':n.toLocaleString('en-US');
   const compact=n=>n>=1000000000?(n/1e9).toFixed(2)+'B':n>=1000000?(n/1e6).toFixed(2)+'M':n>=10000?(n/1000).toFixed(1)+'K':qty(n);
@@ -250,6 +253,22 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
   function health(box) {
     const h=data.health;
     add(box,'h3','Codex Dashboard · v'+version);
+    if (data.update) {
+      const {phase,checked}=data.update;
+      const message={
+        waiting:tr('等待自动检查','Waiting for automatic check'),
+        checking:tr('正在检查更新…','Checking for updates…'),
+        current:tr('已是最新版本','Up to date'),
+        ready:tr('更新已就绪。关闭用量、设置和临时侧聊后将自动安装。','Update ready. Close Usage, Settings and side chats to install.'),
+        failed:tr('无法获取或验证更新，继续使用当前版本。','Update unavailable or rejected. Keeping this version.'),
+      }[phase];
+      add(box,'p',message+(checked?' · '+time(checked)+' UTC+8':''),'hint');
+      const check=button(box,tr('检查更新','Check for updates'),()=>{
+        checkUpdate=true;
+        request();
+      },'recheck');
+      check.disabled=phase==='checking'||phase==='ready';
+    }
     const rows=[
       [tr('后台服务','Service'),h.service,tr('请检查本机后台服务','Check the local background service')],
       [tr('ChatGPT 连接','ChatGPT connection'),h.connected,tr('请使用 Dock 启动器','Use the Dock launcher')],
@@ -266,5 +285,5 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
     }
     add(box,'p',tr('检查不会重启 ChatGPT。如果看不到仪表盘，请运行独立诊断脚本。','These checks won’t restart ChatGPT. If the dashboard disappears, run the standalone diagnostic script.'),'hint');
   }
-  return {query,receive,close,localize};
+  return {query,receive,close,localize,isOpen:()=>dialog.open};
 }

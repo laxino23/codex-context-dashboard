@@ -2,12 +2,16 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { readRelease } from './release.js';
 import { resolveLanguage } from './locale.js';
 import { fetchLiveRateLimits } from './rate-limit-client.js';
 import { publicQuota } from './quota.js';
 
 const base = fileURLToPath(new URL('../', import.meta.url));
-const {version} = JSON.parse(fs.readFileSync(base+'package.json','utf8'));
+const release = readRelease(base);
+const active = release && release.active!==release.base ? base+'.updates/'+release.active+'/' : base;
+const pkg = JSON.parse(fs.readFileSync(active+'package.json','utf8'));
+const version = release ? pkg.version+'+'+release.active.slice(0,10) : pkg.version;
 // Missing vendor files must not prevent the diagnostic itself from starting.
 const intact = verifyComponents();
 let choice = 'auto';

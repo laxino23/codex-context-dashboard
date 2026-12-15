@@ -13,7 +13,7 @@ lsof() {
   [[ "$LISTEN" == yes ]]
 }
 ps() { if [[ "$LIVE" == yes ]]; then echo /Applications/ChatGPT.app/Contents/MacOS/ChatGPT; fi; }
-curl() { echo '{"version":"1.4.1","cdp":{"connected":'\${CONNECTED:-true}',"mounted":'\${MOUNTED:-true}'}}'; }
+curl() { echo '{"version":"'\${VERSION:-1.5.0+abcdef1234}'","cdp":{"connected":'\${CONNECTED:-true}',"mounted":'\${MOUNTED:-true}'}}'; }
 open() { echo "OPEN $*"; }
 osascript() { echo QUIT; return 1; }
 node() { [[ "$OWNER" == yes ]]; }
@@ -57,4 +57,9 @@ test('running app is never quit on an unknown flag',()=>{
   const r=launch('--typo',{LIVE:'yes'});
   assert.notEqual(r.code,0);
   assert.doesNotMatch(r.log,/QUIT|OPEN/);
+});
+
+test('compatible signed build suffixes pass and unknown versions fail closed',()=>{
+  for (const VERSION of ['1.4.1','1.7.3+012345abcd']) assert.equal(launch('--check',{VERSION}).code,0);
+  for (const VERSION of ['1','other','1.7.3+bad']) assert.notEqual(launch('--check',{VERSION}).code,0);
 });

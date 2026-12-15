@@ -115,11 +115,23 @@ for (const language of ['zh-CN','en']) {
         check(!portal.querySelector('[data-codex-picker],[data-codex-caption]') && projects.querySelector('input').placeholder==='Search projects','restore on navigation');
         portal.remove();
         check(getComputedStyle(main.firstElementChild).marginBottom==='-20px','native style restored');
-        api.update({groups:${JSON.stringify(groups)},speed:{conversationId:props.threadId,
-          tokens:{measuredRequests:1,totalTokens:527980},cache:{hitRate:.94},turns:[]}});
+        const metrics={groups:${JSON.stringify(groups)},speed:{conversationId:props.threadId,
+          tokens:{measuredRequests:1,totalTokens:527980},cache:{hitRate:.94},turns:[]}};api.update(metrics);
         window.__agPulseSurface.metricsReady();
         await wait();
+        check(api.status().canReload,'idle dashboard can update');
+        q.querySelector('#usage').click();
+        q.querySelector('[data-control=health]').click();
+        const diagnostics=api.status();
+        check(!diagnostics.canReload,'defer during diagnostics');
+        api.update({...metrics,insights:{seq:diagnostics.insights.seq,health:{},update:{phase:'current',checked:Date.now()}}});
+        const updateButton=q.querySelector('[data-section=health] .recheck');
+        check(updateButton.textContent===(zh?'检查更新':'Check for updates'),'localized update button');
+        updateButton.click();
+        check(api.status().insights.checkUpdate,'check updates once');
+        q.querySelector('#insights .dismiss').click();
         click('#pulse-settings-toggle');
+        check(!api.status().canReload,'defer during settings');
         const names=[...s.querySelectorAll('.quick-settings .bar-color-label')].map(e=>e.textContent).join();
         check(names===(zh?'代码,用量,下一步,指令':'Code,Usage,Next,Prompts'),'localized settings');
         check(s.querySelector('#pulse-settings-body').scrollWidth<=s.querySelector('#pulse-settings-body').clientWidth,'settings width');
@@ -181,7 +193,10 @@ for (const language of ['zh-CN','en']) {
         suggest();
         api.update({local:{...local,suggestion:{id:request.id,draft:'Late answer'}}});
         check(!api.status().next && editor.textContent==='SuggestionTab' && keys.length===1,'late result leaves suggestion alone');
-        api.dispose();
+        ${bundle};
+        check(!tools.isConnected && document.querySelectorAll('[data-codex-quick]').length===1 &&
+          editor.textContent==='SuggestionTab','reload preserves composer');
+        window.__codexQuota.dispose();
         check(project.isConnected && !tools.isConnected,'clean disposal');
         document.body.replaceChildren('passed');
       }

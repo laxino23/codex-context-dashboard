@@ -15,7 +15,7 @@ case "$mode" in ""|--check|--dock) ;; *) fail "Unknown launcher mode." ;; esac
 launchctl print "$service" >/dev/null || fail "The local quota service is not loaded."
 service_pid=$(launchctl list com.codex.context-dashboard | awk '/"PID" =/ {gsub(/;/,"",$3);print $3}')
 [[ -n "$service_pid" && "$(lsof -nP -t -iTCP:43188 -sTCP:LISTEN)" == "$service_pid" ]] || fail "Unexpected local service. No restart performed."
-status '"version":"1.4.1"' || fail "The quota service is unavailable. ChatGPT was left untouched."
+curl --noproxy '*' -fsS --max-time 2 "$endpoint" 2>/dev/null | grep -Eq '"version":"1\.[0-9]+\.[0-9]+(\+[a-f0-9]{10})?"' || fail "The quota service is unavailable. ChatGPT was left untouched."
 if [[ "$mode" == "--check" ]]; then
   if status '"mounted":true'; then echo "Dashboard mounted."
   elif status '"connected":true'; then echo "Connected, waiting for a composer."

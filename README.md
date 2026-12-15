@@ -8,6 +8,26 @@ Open the context chip in the composer, then use the language menu at the bottom 
 
 The setting applies to dashboard cards, turn reports, Git and GitHub actions, prompt templates (including both new-chat options), and new side chat questions. Existing drafts and messages stay intact. Other dashboard translations remain available. The companion tools use Simplified Chinese for Chinese selections and English for the rest. In automatic mode the Dock launcher uses the macOS language because it runs outside ChatGPT.
 
+## Automatic updates
+
+If you already use the macOS login service and Dock launcher, enable updates once from a clean, signed main checkout. This requires Node 22+, Git with SSH signature support and the Apple command line tools. Finish any temporary side chats and Next requests first. The one-time upgrade replaces the companion and launcher, keeps backups beside the installation and restarts only the companion.
+
+```sh
+git clone https://github.com/laxino23/codex-context-dashboard.git
+cd codex-context-dashboard
+bash scripts/enable-updates.command
+```
+
+While the desktop toolbar is mounted, the installed service checks GitHub on startup and every 15 minutes. Open **Usage → Diagnostics → Check for updates** for a manual check. Checks within 30 seconds reuse the last result. Preview and development runs do not check for updates. Only the public dashboard repository is queried. The service does not upload chats, preferences or project files.
+
+A verified build waits for Settings, Usage, menus, temporary side chats (including hidden chats) and Next requests to close. The toolbar briefly disappears while macOS restarts its background service. ChatGPT stays open and the native draft remains in place. The previous version stays active if the download or preflight fails. A new build must complete three mounted refreshes within 45 seconds. If it crashes or times out, the login service returns to the last working build and skips the failed commit.
+
+### Publishing
+
+Push a descendant of the installed commit to **main**. The tip must have an SSH commit signature from the publisher key pinned in `src/updates.js`. A version bump or GitHub Release is optional. The build ID includes the short commit hash. Unsigned commits, GitHub web merges signed by a different key, and rewritten history that omits the installed commit are rejected. Keep the private signing key outside the repository and back it up securely. Review the entire change before signing.
+
+Hot updates cover the 1.x Node service and composer UI. The bootstrap (`src/index.js` and `src/release.js`), installed launcher, diagnostic scripts and vendor files stay in place. Changes to those components or the vendor manifest require an installer upgrade. Runtime files must be regular files directly under `src/`. Updates never run package installation scripts or modify a user's Git checkout.
+
 ## Local checkout
 
 This repository tracks the source snapshot. The running LaunchAgent and launcher scripts use the installed copy at `~/.gemini/antigravity/scratch/codex-context-dashboard`. Editing the checkout does not update that installation.

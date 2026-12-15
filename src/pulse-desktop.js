@@ -301,7 +301,9 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     const mounted=stripReady(row);
     if (found) found.projectId=identity(found.box).projectId;
     const side=quick.mount(found,theme(),snapshot?.local,mounted);
-    const result = { insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), next:quick.nextPacket(), side, parked:mounted ? quick.parked() : [], version, mounted, thread:conversationId(found), projectId:found?.projectId, refresh, changes };
+    const canReload = mounted && quick.canReload() &&
+      !row.querySelector('[data-ag-pulse-bar]')?.shadowRoot?.querySelector('#pulse-settings-dialog[data-open]');
+    const result = { canReload, insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), next:quick.nextPacket(), side, parked:mounted ? quick.parked() : [], version, mounted, thread:conversationId(found), projectId:found?.projectId, refresh, changes };
     refresh = false;
     changes = {};
     return result;
