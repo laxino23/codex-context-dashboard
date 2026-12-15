@@ -30,6 +30,7 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
     branch:'<path d="M6 3v12m0 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6zm12-6a3 3 0 1 0 0-6 3 3 0 1 0 0 6zm0 0c0 7-8 5-9 9"/>',
     github:'<path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.21.68-.48v-1.87c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.6 9.6 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.86v2.76c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/>',
     star:'<path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"/>',
+    update:'<path d="M20 8a9 9 0 1 0 .6 6M20 3v5h-5M12 7v10m-4-4 4 4 4-4"/>',
     next:'<path d="M3 5v5a4 4 0 0 0 4 4h13m-6-6 6 6-6 6"/>',
     bars:'<path d="M4 20V10m8 10V4m8 16v-6" stroke-width="3.5"/>',
     down:'<path d="m7 10 5 5 5-5"/>',left:'<path d="m15 5-7 7 7 7"/>',
@@ -49,6 +50,7 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
   const git=toolButton('git','branch');
   const branch=add(git,'span','','name');
   const usage=toolButton('usage','bars');
+  const update=toolButton('update','update');
   const nextButton=toolButton('next','next','violet');
   const prompts=toolButton('prompts','star');
   icon(prompts,'down');
@@ -74,12 +76,46 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
     el.style.left=Math.max(8,Math.min(left,innerWidth-w-8))+'px';
     el.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
   }
-  function notify(text) {
+  function notify(text,anchor=prompts) {
     clearTimeout(timer);
     tip.textContent=text;
     show(tip);
-    position(tip,prompts);
+    position(tip,anchor);
     timer=setTimeout(()=>hide(tip),3000);
+  }
+  let updatePhase, requested=false, reportUpdate=false;
+  function renderUpdate() {
+    const busy=requested || updatePhase==='checking';
+    update.disabled=!updatePhase || busy;
+    update.setAttribute('aria-busy',String(busy));
+    update.querySelector('b').textContent=tr('更新','Update');
+    update.title=(busy ? tr('正在检查更新…','Checking for updates…') :
+      tr('检查更新','Check for updates'))+' · v'+version;
+    update.setAttribute('aria-label',update.title);
+  }
+  update.onclick=()=>{
+    if (isPreview() || update.disabled) return;
+    closeMenu();
+    hide(tip);
+    requested=reportUpdate=true;
+    renderUpdate();
+  };
+  function takeUpdate() {
+    const check=requested;
+    requested=false;
+    return check;
+  }
+  function syncUpdate(phase) {
+    if (requested || (phase===updatePhase && !reportUpdate)) return;
+    updatePhase=phase;
+    renderUpdate();
+    if (!reportUpdate || phase==='checking' || phase==='waiting') return;
+    reportUpdate=false;
+    if (update.hidden || !update.isConnected) return;
+    const result=phase==='current' ? tr('已是最新版本','Up to date')+' · v'+version :
+      phase==='ready' ? tr('更新已就绪，工具栏空闲时自动安装','Update ready. Installing when idle.') :
+      tr('更新检查失败，稍后再试','Update check failed. Try again later.');
+    notify(result,update);
   }
   let confirmDraft;
   function closeMenu(){
@@ -387,6 +423,7 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
     host.lang=language;
     nav.setAttribute('aria-label',tr('快捷工具栏','Quick tools'));
     syncCaptions();
+    renderUpdate();
     renderNext();
     dashboard.localize();
     closeMenu();hide(tip);
@@ -444,12 +481,16 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
     const visible=[];
     for (const id of quickOrder) {
       const button=root.getElementById(id);
-      button.hidden=quickHidden.includes(id) || (isPreview() && (button===usage || button===nextButton));
+      button.hidden=quickHidden.includes(id) || (isPreview() && (button===usage || button===nextButton || button===update));
       button.removeAttribute('data-split');
       nav.append(button);
       if (!button.hidden) visible.push(button);
     }
-    if (visible.length>1) visible[Math.ceil(visible.length/2)].dataset.split='';
+    if (visible.length>1) {
+      let split=Math.ceil(visible.length/2);
+      if (visible[split]===nextButton && visible[split-1]===update) split--;
+      if (split) visible[split].dataset.split='';
+    }
     host.toggleAttribute('data-empty',!visible.length);
     if (nextButton.hidden && pending) stopNext();
     if (prompts.hidden || git.hidden) closeMenu();
@@ -522,7 +563,7 @@ export function quickTools({homeMenus,insightsPanel,prefs,getTools,save,version,
     const action=repositories.take();
     return action && action.scope===scope ? action : null;
   }
-  return {mount,syncLanguage,syncTools,takeAction,nextPacket,syncNext,parked:()=>Array.from(parked.values(),packet),
+  return {mount,syncLanguage,syncTools,takeAction,takeUpdate,syncUpdate,nextPacket,syncNext,parked:()=>Array.from(parked.values(),packet),
     canReload:()=>!session && !parked.size && !pending && !dashboard.isOpen() && !opened(menu) && !repositories.isOpen(),
     query:dashboard.query,receive:dashboard.receive,dispose(){
       syncCaptions(null);

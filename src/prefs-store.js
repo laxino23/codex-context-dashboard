@@ -71,8 +71,12 @@ function clean(patch) {
     } else if (key === 'language') {
       if (typeof value === 'string' && (value === 'auto' || schema.isLanguage(value))) values.language = value;
     } else if (key === 'quickOrder' || key === 'quickHidden') {
-      if (Array.isArray(value) && (key === 'quickHidden' || value.length === quickIds.length) &&
-          new Set(value).size === value.length && value.every(id => quickIds.includes(id))) values[key] = [...value];
+      if (!Array.isArray(value) || new Set(value).size !== value.length || !value.every(id => quickIds.includes(id))) continue;
+      const ids = [...value];
+      // Preserve the order from installations with the original four tools.
+      if (key === 'quickOrder' && ids.length === quickIds.length-1 && !ids.includes('update'))
+        ids.splice(ids.indexOf('next'),0,'update');
+      if (key === 'quickHidden' || ids.length === quickIds.length) values[key] = ids;
     } else if (key === 'barColors') {
       if (value && typeof value === 'object' && !Array.isArray(value)) values[key] = palette.normalizeBarColors(value);
     } else {

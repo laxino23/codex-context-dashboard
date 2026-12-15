@@ -96,11 +96,12 @@ export function updater(release,reload,stage=stageUpdate) {
   }
   return {
     info:()=>({phase,checked}),
+    request:check,
     tick(status) {
       if (++healthy===3) release.confirm();
       if (healthy<3) return;
       if (!ready) {
-        if (status.insights?.checkUpdate===true || Date.now()-checked>=15*60000) void check();
+        if (Date.now()-checked>=15*60000) void check();
         return;
       }
       if (!status.canReload || status.action || status.next || status.side || status.parked?.length ||

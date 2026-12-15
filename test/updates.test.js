@@ -53,7 +53,8 @@ test('offline checks keep the service and throttle retry requests',async t=>{
   let checks=0;
   const updates=updater(bootRelease(root),()=>assert.fail(),async()=>{checks++;throw Error('offline');});
   for(let i=0;i<6;i++){
-    updates.tick({canReload:true,insights:{checkUpdate:true}});
+    updates.tick({canReload:true});
+    void updates.request();
     await Promise.resolve();
   }
   assert.equal(checks,1);

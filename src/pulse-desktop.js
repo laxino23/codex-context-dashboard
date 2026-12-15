@@ -303,7 +303,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     const side=quick.mount(found,theme(),snapshot?.local,mounted);
     const canReload = mounted && quick.canReload() &&
       !row.querySelector('[data-ag-pulse-bar]')?.shadowRoot?.querySelector('#pulse-settings-dialog[data-open]');
-    const result = { canReload, insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), next:quick.nextPacket(), side, parked:mounted ? quick.parked() : [], version, mounted, thread:conversationId(found), projectId:found?.projectId, refresh, changes };
+    const result = { canReload, checkUpdate:mounted && quick.takeUpdate(), insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), next:quick.nextPacket(), side, parked:mounted ? quick.parked() : [], version, mounted, thread:conversationId(found), projectId:found?.projectId, refresh, changes };
     refresh = false;
     changes = {};
     return result;
@@ -330,6 +330,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
   window.__codexQuota = { status, update(value) {
     const initial = !snapshot || snapshot.speed?.conversationId !== value.speed?.conversationId;
     snapshot = value;
+    if (value.dashboardUpdate) quick.syncUpdate(value.dashboardUpdate.phase);
     if (value.local?.suggestion) quick.syncNext(value.local);
     if (value.insights) quick.receive(value.insights);
     if (initial) surface.metricsReady?.();

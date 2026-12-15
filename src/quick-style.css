@@ -74,13 +74,14 @@ footer button{background:color-mix(in srgb,var(--sky) 16%,transparent);margin-le
 #next[aria-busy=true] svg{border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%}
 #next[aria-busy=true] path{display:none}
 @media(prefers-reduced-motion:no-preference){
-  #next[aria-busy=true] svg{animation:next-spin .85s linear infinite}
+  :is(#next,#update)[aria-busy=true] svg{animation:next-spin .85s linear infinite}
   @keyframes next-spin{to{transform:rotate(360deg)}}
 }
-@container(max-width:570px){nav .name{display:none}}
+@container(max-width:650px){nav .name{display:none}}
+@container(max-width:490px){#update b{display:none}}
 @container(max-width:420px){nav{gap:2px}nav button{gap:4px;padding-inline:5px}}
-@container(max-width:365px){#usage b{display:none}}
-@container(max-width:340px){#prompts b,#git b,nav button>span:last-child:has(svg){display:none}}
+@container(max-width:420px){#usage b{display:none}}
+@container(max-width:375px){#prompts b,#git b,nav button>span:last-child:has(svg){display:none}}
 @container(max-width:240px){#git strong,#next b{display:none}}
 
 :host([data-style=pill]) nav button{border-radius:99px}
@@ -92,8 +93,8 @@ nav [data-split]{margin-inline-start:auto}
 :host([data-home][data-empty]){flex:0 0 0}
 :host([data-home]) nav{height:30px;padding:0 1px;gap:2px}
 :host([data-home]) nav button{height:26px;font-weight:550;padding-inline:5px}
-@container (min-width:400px){
-  :host([data-home]) nav .name:not(:empty){display:block;max-width:clamp(0px,100cqi - 377px,115px)}
+@container (min-width:491px){
+  :host([data-home]) nav .name:not(:empty){display:block;max-width:clamp(0px,100cqi - 465px,115px)}
 }
 @container codex-home (min-width:641px){
   nav::before{content:"";width:1px;height:14px;background:var(--line);margin-right:4px;flex:none}

@@ -1,6 +1,6 @@
 // Shared by the preference store and the injected renderer. Keep the four
 // status chips independent so existing layouts still load without migration.
-export const quickIds = ['git', 'usage', 'next', 'prompts'];
+export const quickIds = ['git', 'usage', 'update', 'next', 'prompts'];
 export const extraColors = [...quickIds, 'weekly'];
 
 export function quickSettings({mk, t, buildColorList, settings, save, refresh, activeScheme}) {

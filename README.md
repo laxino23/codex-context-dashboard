@@ -18,7 +18,7 @@ cd codex-context-dashboard
 bash scripts/enable-updates.command
 ```
 
-While the desktop toolbar is mounted, the installed service checks GitHub on startup and every 15 minutes. Open **Usage → Diagnostics → Check for updates** for a manual check. Checks within 30 seconds reuse the last result. Preview and development runs do not check for updates. Only the public dashboard repository is queried. The service does not upload chats, preferences or project files.
+While the desktop toolbar is mounted, the installed service checks GitHub on startup and every 15 minutes. Click **Update** to the left of **Next** for a manual check. The button shows only its icon in narrow windows. **Usage → Diagnostics → Check for updates** also shows the last check time. Checks within 30 seconds reuse the last result. Preview and development runs do not check for updates. Only the public dashboard repository is queried. The service does not upload chats, preferences or project files.
 
 A verified build waits for Settings, Usage, menus, temporary side chats (including hidden chats) and Next requests to close. The toolbar briefly disappears while macOS restarts its background service. ChatGPT stays open and the native draft remains in place. The previous version stays active if the download or preflight fails. A new build must complete three mounted refreshes within 45 seconds. If it crashes or times out, the login service returns to the last working build and skips the failed commit.
 
@@ -64,7 +64,7 @@ Choose **Usage** (用量) beside Code. The five sections show the overview, chat
 
 ## Quick controls
 
-Open **Settings** from the context card. **Quick tools** lets you recolor, hide or reorder Code, Usage, Next and Prompts. Drag a row or use the arrow buttons. These choices are separate from the status bar layout. Both bars share the appearance and button style. **Reset** restores both layouts and their colors.
+Open **Settings** from the context card. **Quick tools** lets you recolor, hide or reorder Code, Usage, Update, Next and Prompts. Drag a row or use the arrow buttons. These choices are separate from the status bar layout. Both bars share the appearance and button style. **Reset** restores both layouts and their colors.
 
 **Weekly quota** follows the quota color until you choose a separate color. Low quota and high context use retain their warning colors. **Tokens & cache** can show either value or both. The hit rate supports a fixed color or automatic thresholds.
 

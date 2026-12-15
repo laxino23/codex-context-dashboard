@@ -22,6 +22,7 @@ test('quick tools and weekly colors survive restart independently of the four st
     barHidden:['speed'],barColors:{git:'#abc',usage:'#123456',next:'#080',prompts:'#f40',
       quota:'#abc',weekly:'#9F2',token:'#085',cacheHitHigh:'#ace',unknown:'#111',speed:'url(foo)'}
   });
+  assert.deepEqual(prefs.quickOrder,['prompts','git','update','next','usage']);
   assert.deepEqual(prefs.barColors,{git:'#aabbcc',usage:'#123456',next:'#008800',prompts:'#ff4400',
     quota:'#aabbcc',weekly:'#99ff22',token:'#008855',cacheHitHigh:'#aaccee'});
   assert.deepEqual(new PrefsStore(file).get(),prefs);
@@ -119,6 +120,17 @@ for (const language of ['zh-CN','en']) {
           tokens:{measuredRequests:1,totalTokens:527980},cache:{hitRate:.94},turns:[]}};api.update(metrics);
         window.__agPulseSurface.metricsReady();
         await wait();
+        const shortcut=q.querySelector('#update');
+        const adjacent=()=>rect(q.querySelector('#next')).left-rect(shortcut).right;
+        check(shortcut.nextElementSibling.id==='next' && adjacent()>=0 && adjacent()<=5,'update beside Next');
+        api.update({...metrics,dashboardUpdate:{phase:'current'}});
+        check(shortcut.textContent===(zh?'更新':'Update') && !shortcut.disabled,'update label');
+        shortcut.click();
+        check(shortcut.disabled && api.status().checkUpdate && !api.status().checkUpdate,'one manual update check');
+        api.update({...metrics,dashboardUpdate:{phase:'checking'}});
+        check(shortcut.disabled,'checking');
+        api.update({...metrics,dashboardUpdate:{phase:'current'}});
+        check(!shortcut.disabled && q.querySelector('#tip').textContent.includes(zh?'已是最新版本':'Up to date'),'update feedback');
         check(api.status().canReload,'idle dashboard can update');
         q.querySelector('#usage').click();
         q.querySelector('[data-control=health]').click();
@@ -133,11 +145,11 @@ for (const language of ['zh-CN','en']) {
         click('#pulse-settings-toggle');
         check(!api.status().canReload,'defer during settings');
         const names=[...s.querySelectorAll('.quick-settings .bar-color-label')].map(e=>e.textContent).join();
-        check(names===(zh?'代码,用量,下一步,指令':'Code,Usage,Next,Prompts'),'localized settings');
+        check(names===(zh?'代码,用量,更新,下一步,指令':'Code,Usage,Update,Next,Prompts'),'localized settings');
         check(s.querySelector('#pulse-settings-body').scrollWidth<=s.querySelector('#pulse-settings-body').clientWidth,'settings width');
         click('[data-bar-color-row=usage] .bar-switch');
         click('[data-bar-color-row=next] .bar-move-btn');
-        check(q.querySelector('#usage').hidden && order()==='git,next,usage,prompts','order and visibility');
+        check(q.querySelector('#usage').hidden && order()==='git,usage,next,update,prompts','order and visibility');
         for (const [id,hex] of Object.entries({git:'#315fc4',weekly:'#7c3aed',token:'#315fc4',cacheHit:'#16a34a'}))
           click('[data-bar-color-slot='+id+'][data-bar-color-preset="'+hex+'"]');
         click('[data-theme-mode-choice=dark]');
@@ -161,7 +173,7 @@ for (const language of ['zh-CN','en']) {
         check(saved.quickHidden.join()==='usage' && saved.quickOrder.join()===order() && saved.barColors.weekly==='#7c3aed','persistence');
         click('#bar-customize-reset');
         await wait();
-        check(order()==='git,usage,next,prompts' && !q.querySelector('#usage').hidden,'reset tools');
+        check(order()==='git,usage,update,next,prompts' && !q.querySelector('#usage').hidden,'reset tools');
         check(tools.dataset.theme==='light' && !tools.style.getPropertyValue('--pulse-bar-git'),'reset theme');
         check(box.firstElementChild.textContent==='Draft','draft intact');
         const editor=box.firstElementChild, next=q.querySelector('#next');

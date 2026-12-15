@@ -48,7 +48,11 @@ export async function start(release) {
     // Keep session and request lists out of both the preview and ordinary polling.
     const insights = status.insights ? buildInsights(adapter.sessions,status.insights,
       {cdp,monitor,quota,thread:status.thread}) : undefined;
-    if (insights && updates) insights.update = updates.info();
+    if (updates) {
+      if (status.checkUpdate || status.insights?.checkUpdate) void updates.request();
+      metrics.dashboardUpdate = updates.info();
+      if (insights) insights.update = metrics.dashboardUpdate;
+    }
     const cwd=activeDirectory(monitor,status.thread);
     const chat=side.poll(status.thread,cwd,status.side,status.parked);
     if (!status.thread) {
@@ -88,7 +92,7 @@ export async function start(release) {
     onRefresh: () => store.get(true),
     getPreview: () => {
       const metrics = cdp?.connected && cdp.mounted && last ? last : onRpc('preview',{});
-      const {preferences, ...publicMetrics} = metrics;
+      const {preferences, dashboardUpdate, ...publicMetrics} = metrics;
       const speed = metrics.speed;
       return {...publicMetrics, speed: speed ? {...speed, conversationId:'preview', turns:speed.turns.slice(-1).map(t=>({...t,id:'preview-turn'}))} : null};
     },
