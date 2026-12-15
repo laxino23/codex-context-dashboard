@@ -101,11 +101,11 @@ Use Node 22 or newer. Run `node --test test/*.test.js test/*.test.cjs`. The publ
 
 ## Syncing the AGY renderer
 
-After AGY accepts a Pulse release, use its local acceptance receipt to check the installed renderer. The receipt must contain the version, `accepted: true`, and SHA-256 hashes in `files` for the four CommonJS modules.
+Open **Usage → Diagnostics** to compare the installed AGY renderer with Codex. The separate Antigravity UI companion writes a local receipt after three live checks of the toolbar, four metric cards, usage and update dialogs. This confirms the interface is present. Review behavior separately before releasing a new version. The receipt at `~/Library/Application Support/Antigravity UI/pulse-ready.json` holds the version and four file hashes. Only renderer upgrades depend on this file. Ordinary Codex toolbar updates remain independent.
 
 ```sh
-node scripts/sync-agy-renderer.mjs --version X.Y.Z --receipt /path/to/receipt.json
-node scripts/sync-agy-renderer.mjs --version X.Y.Z --receipt /path/to/receipt.json --apply
+node scripts/sync-agy-renderer.mjs
+node scripts/sync-agy-renderer.mjs --version X.Y.Z --apply
 ```
 
 The default is a dry run. Apply updates the checkout after checking hashes and building the adapter. Review the diff, confirm the upstream license, and run the tests before committing. The script uses the existing MIT notice. A renderer change requires an installer upgrade because the signed hot updater retains the installed vendor files.

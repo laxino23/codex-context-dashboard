@@ -17,6 +17,7 @@ stage="$work/dashboard"
 sha="$(node scripts/prepare-renderer-upgrade.mjs "$root" "$work/allowed" "$stage")"
 git archive "$sha" src scripts package.json README.md vendor.sha256 vendor test | tar -x -C "$stage"
 (cd "$stage" && shasum -a 256 -c vendor.sha256 &&
+  node --input-type=module -e "import {pulseStatus} from './src/pulse-status.js'; if(pulseStatus()?.state!=='matched')throw Error('Signed renderer does not match the installed AGY receipt')" &&
   node --input-type=module -e "import './src/service.js'; import {buildPulseBundle} from './src/pulse-bundle.js'; new Function('return '+buildPulseBundle('check',{}))")
 echo "Backup directory: $work"
 # Roll back any failure after stopping the service.

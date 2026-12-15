@@ -269,6 +269,17 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
       },'recheck');
       check.disabled=phase==='checking'||phase==='ready';
     }
+    if (data.pulse) {
+      const {local,agy,state}=data.pulse;
+      const hint={
+        matched:tr('底栏文件一致','Renderer files match'),
+        waiting:tr('等待 AGY 加载并验证底栏','Waiting for AGY to verify the renderer'),
+        mismatch:tr('同版本文件不同，暂停同步','File mismatch. Sync paused.'),
+        newer:tr('AGY 已加载新版，可进行适配检查','New AGY renderer ready for compatibility checks'),
+        older:tr('保留当前版本，不降级','Keeping the newer Codex renderer'),
+      }[state];
+      add(box,'p','Pulse · Codex '+local+' / AGY '+agy+' · '+hint,'hint');
+    }
     const rows=[
       [tr('后台服务','Service'),h.service,tr('请检查本机后台服务','Check the local background service')],
       [tr('ChatGPT 连接','ChatGPT connection'),h.connected,tr('请使用 Dock 启动器','Use the Dock launcher')],

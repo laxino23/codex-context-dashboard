@@ -1,3 +1,4 @@
+import { pulseStatus } from './pulse-status.js';
 import { buildInsights } from './insights.js';
 import { randomUUID } from 'node:crypto';
 import { restartReminder } from './recovery.js';
@@ -48,6 +49,7 @@ export async function start(release) {
     // Keep session and request lists out of both the preview and ordinary polling.
     const insights = status.insights ? buildInsights(adapter.sessions,status.insights,
       {cdp,monitor,quota,thread:status.thread}) : undefined;
+    if (insights && status.insights.sections?.includes('health')) insights.pulse=pulseStatus();
     if (updates) {
       if (status.insights?.checkUpdate) void updates.request();
       metrics.dashboardUpdate = updates.info();

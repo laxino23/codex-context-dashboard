@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { defaultReceipt, verifiedPulse } from '../src/pulse-status.js';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -8,28 +9,13 @@ import { fileURLToPath } from 'node:url';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const args = process.argv.slice(2);
 const option = name => args[args.indexOf(name) + 1] && args.includes(name) ? args[args.indexOf(name) + 1] : null;
-const version = option('--version');
-const receiptPath = option('--receipt');
+const receiptPath = option('--receipt') || defaultReceipt;
 const apply = args.includes('--apply');
-if (!/^\d+\.\d+\.\d+$/.test(version || '') || !receiptPath)
-  throw Error('Usage: node scripts/sync-agy-renderer.mjs --version X.Y.Z --receipt FILE [--apply]');
-const receipt = JSON.parse(fs.readFileSync(receiptPath,'utf8'));
-if (receipt.version !== version || receipt.accepted !== true || !receipt.files)
-  throw Error('An accepted AGY receipt for the requested version is required');
-const plugin = path.join(os.homedir(),'.gemini/config/plugins/antigravity-pulse');
-const pluginManifest = JSON.parse(fs.readFileSync(path.join(plugin,'plugin.json'),'utf8'));
-if (pluginManifest.name !== 'antigravity-pulse' || pluginManifest.version !== version)
-  throw Error('Installed Pulse version does not match the requested version');
-const source = path.join(plugin,'compat');
-const names = ['i18n.cjs','inline-widget.cjs','theme.cjs','usage-ui.cjs'];
+const version = option('--version') || (!apply && JSON.parse(fs.readFileSync(receiptPath,'utf8')).version);
+if (!/^\d+\.\d+\.\d+$/.test(version || ''))
+  throw Error('Usage: node scripts/sync-agy-renderer.mjs [--version X.Y.Z] [--receipt FILE] [--apply]');
+const entries = verifiedPulse(version,receiptPath);
 const hash = data => createHash('sha256').update(data).digest('hex');
-const entries = names.map(name => {
-  const file = path.join(source,name);
-  if (!fs.lstatSync(file).isFile()) throw Error('Expected a regular file: '+name);
-  const data = fs.readFileSync(file);
-  if (receipt.files[name] !== hash(data)) throw Error('Receipt hash mismatch: '+name);
-  return {name,data};
-});
 const bundle = fs.readFileSync(path.join(root,'src/pulse-bundle.js'),'utf8');
 const previous = /vendor\/agy-(\d+\.\d+\.\d+)\//.exec(bundle)?.[1];
 if (!previous) throw Error('Cannot identify current renderer');

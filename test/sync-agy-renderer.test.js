@@ -37,7 +37,7 @@ function fixture(t,version) {
   git('-c','commit.gpgsign=false','-c','user.name=Test','-c','user.email=test@example.com','commit','-qm','fixture');
   const run=(...args)=>spawnSync(process.execPath,['scripts/sync-agy-renderer.mjs','--version',version,'--receipt',receipt,...args],
     {cwd:repo,env:{...process.env,HOME:home},encoding:'utf8'});
-  return {repo,plugin,files,save,run,git};
+  return {repo,plugin,files,save,run,git,receipt};
 }
 test('matching renderer is a no-op and verifies installed version and receipt',t=>{
   const f=fixture(t,current);
@@ -60,11 +60,26 @@ test('new renderer applies after preflight and preserves existing license and fi
   const result=f.run('--apply');
   assert.equal(result.status,0,result.stderr);
   assert.match(result.stderr,/existing MIT notice/);
-  const addPreview=execFileSync('/usr/bin/git',['add','--dry-run','vendor/agy-1.0.34'],{cwd:f.repo,encoding:'utf8'});
+  const addPreview=execFileSync('/usr/bin/git',['add','--dry-run','vendor/agy-'+next],{cwd:f.repo,encoding:'utf8'});
   assert.ok(addPreview.includes('vendor/agy-'+next+'/theme.cjs'));
   assert.ok(fs.existsSync(path.join(f.repo,'vendor/agy-'+current,'LICENSE')));
   assert.deepEqual(fs.readFileSync(path.join(f.repo,'vendor/agy-'+next,'LICENSE')),
     fs.readFileSync(path.join(f.repo,'vendor/agy-'+current,'LICENSE')));
   execFileSync('/usr/bin/shasum',['-a','256','-c','vendor.sha256'],{cwd:f.repo,stdio:'pipe'});
   assert.ok(fs.readFileSync(path.join(f.repo,'src/pulse-bundle.js'),'utf8').includes('agy-'+next));
+});
+
+test('diagnostics distinguish matched, missing, unverified and newer Pulse files',async t=>{
+  const {pulseStatus}=await import('../src/pulse-status.js');
+  const same=fixture(t,current);
+  assert.equal(pulseStatus(same.plugin,same.receipt).state,'matched');
+  assert.equal(pulseStatus(same.plugin,path.join(same.repo,'missing')).state,'waiting');
+  assert.equal(pulseStatus(same.repo,same.receipt),null);
+  const newer=fixture(t,next);
+  assert.deepEqual(pulseStatus(newer.plugin,newer.receipt),{local:current,agy:next,state:'newer'});
+  fs.appendFileSync(path.join(same.plugin,'compat/theme.cjs'),'\n');
+  assert.equal(pulseStatus(same.plugin,same.receipt).state,'waiting');
+  same.files['theme.cjs']=createHash('sha256').update(fs.readFileSync(path.join(same.plugin,'compat/theme.cjs'))).digest('hex');
+  same.save();
+  assert.equal(pulseStatus(same.plugin,same.receipt).state,'mismatch');
 });
