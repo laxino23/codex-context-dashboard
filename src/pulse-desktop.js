@@ -54,6 +54,10 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     [data-codex-pulse-row] [data-codex-model-wrapper] {order:1!important;flex:0 0 auto!important}
     [data-codex-pulse-row] [class*="FooterActions"] {order:4!important;margin-inline-start:0!important}
     [data-codex-pulse-row] > [data-ag-pulse-bar] {order:2!important;flex:1 1 0!important;align-items:center;justify-content:center;min-width:0!important;max-width:none!important;position:relative;z-index:2}
+    [data-codex-question-row] {display:flex;flex:none;flex-wrap:wrap;align-items:center;column-gap:8px;min-width:0;padding-bottom:4px}
+    [data-codex-question-row] > :first-child {flex:1 1 310px;min-width:0}
+    [data-codex-question-row] > :first-child:is(:empty,:has(> [data-empty])) {display:none}
+    [data-codex-question-row] > [data-ag-pulse-bar] {flex-basis:360px!important}
     [data-codex-pulse-row][data-narrow] [data-codex-model-wrapper] {flex:0 1 auto!important;max-width:28%}
     [data-codex-pulse-row][data-narrow] [data-composer-navigation-target=reasoning] {max-width:100%;overflow:hidden}
     [data-codex-report] {width:100%; min-width:0}
@@ -152,6 +156,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
   function mark(el, key, value) {
     if (el && el.getAttribute(key) !== value) el.setAttribute(key, value);
   }
+  const questionRows = new Map();
   function findComposers() {
     const results = [];
     for (const box of document.querySelectorAll('[class*="ComposerLayoutRoot"]')) {
@@ -161,7 +166,24 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
       const trailing = box.querySelector('[data-composer-trailing-controls]');
       if (!branch || !trailing || !editor || !editor.getClientRects().length) continue;
       const row = branch.parentElement;
-      if (row !== trailing.parentElement || getComputedStyle(row).display !== 'flex') continue;
+      if (row !== trailing.parentElement) continue;
+      // The question footer is a grid shared with the editor. Keep its three
+      // native cells intact and give the renderer a separate inline anchor.
+      if (box.parentElement.matches('[data-question-open],.composer-question-open')) {
+        let toolsRow = questionRows.get(box);
+        if (!toolsRow) {
+          toolsRow = document.createElement('div');
+          toolsRow.dataset.codexQuestionRow = '';
+          toolsRow.dataset.codexPulseRow = '';
+          toolsRow.append(document.createElement('div'));
+          questionRows.set(box,toolsRow);
+        }
+        if (toolsRow.nextElementSibling !== box) box.before(toolsRow);
+        const slot = toolsRow.firstElementChild;
+        results.push({ box, row:toolsRow, branch:slot, quickSlot:slot, model:null, editor, kind:'ide' });
+        continue;
+      }
+      if (getComputedStyle(row).display !== 'flex') continue;
       const model = trailing.querySelector('[data-selected-reasoning-effort],[data-composer-navigation-target=reasoning]');
       let wrap = model;
       for (let el = model; el && el !== row; el = el.parentElement) {
@@ -171,6 +193,13 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
       mark(row, 'data-codex-pulse-row', '');
       row.toggleAttribute('data-narrow', row.clientWidth < 470);
       results.push({ box, row, branch, model, editor, kind:'ide' });
+    }
+    // Move both bars in the same layout pass, before removing the old row.
+    if (questionRows.has(results[0]?.box)) quick.place(results[0]);
+    for (const [box,row] of questionRows) {
+      if (results.some(found=>found.row===row)) continue;
+      row.remove();
+      questionRows.delete(box);
     }
     return results;
   }
@@ -325,6 +354,8 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     window.removeEventListener('message',event);
     window.__agPulseDispose?.();
     quick.dispose();
+    for (const row of questionRows.values()) row.remove();
+    questionRows.clear();
     style.remove();
     for (const el of document.querySelectorAll('[data-codex-report]')) el.remove();
     for (const el of document.querySelectorAll('[data-codex-pulse-row]')) {

@@ -521,6 +521,17 @@ export function quickTools({editorView,homeMenus,insightsPanel,prefs,getTools,sa
     if (prompts.hidden || git.hidden) closeMenu();
     if (usage.hidden) dashboard.close();
   }
+  function place(found,footer) {
+    if (!found || current?.box!==found.box || conversationId(found)!==thread) return;
+    host.toggleAttribute('data-question',!!found.quickSlot);
+    const slot=found.quickSlot || footer;
+    const parent=slot || found.box.parentElement;
+    const before=slot ? null : found.box;
+    if (host.parentElement===parent && (slot || host.nextElementSibling===before)) return;
+    // Keep focus and open popovers when the native question layout changes.
+    if (host.isConnected && parent.moveBefore) parent.moveBefore(host,before);
+    else parent.insertBefore(host,before);
+  }
   function mount(found,theme,data,mounted=true) {
     const id=conversationId(found);
     if (!found || thread!==id || current?.box!==found.box || current?.projectId!==found.projectId) {
@@ -543,9 +554,7 @@ export function quickTools({editorView,homeMenus,insightsPanel,prefs,getTools,sa
     const home=!thread && found.box.closest('[data-codex-composer-root][data-composer-placement=home]');
     const footer=home && home.querySelector('[data-composer-utility-rail][data-composer-rail-placement=above] [data-composer-footer-responsive]:has(> [data-composer-utility-bar-scroll-area])');
     host.toggleAttribute('data-home',!!footer);
-    if (footer) {
-      if (host.parentElement!==footer) footer.append(host);
-    } else if (host.nextElementSibling!==found.box) found.box.before(host);
+    place(found,footer);
     syncCaptions(footer);
     const matches=thread ? data?.thread===thread : found.projectId && data?.thread===null && found.projectId===data.projectId;
     const local=matches ? data : null;
@@ -588,7 +597,7 @@ export function quickTools({editorView,homeMenus,insightsPanel,prefs,getTools,sa
     const action=repositories.take();
     return action && action.scope===scope ? action : null;
   }
-  return {mount,syncLanguage,syncTools,takeAction,updateNotice,syncUpdate,nextPackets,syncNext,parked:()=>Array.from(parked.values(),packet),
+  return {mount,place,syncLanguage,syncTools,takeAction,updateNotice,syncUpdate,nextPackets,syncNext,parked:()=>Array.from(parked.values(),packet),
     canReload:()=>!session && !parked.size && !drafts.size && !dashboard.isOpen() && !opened(menu) && !repositories.isOpen(),
     query:dashboard.query,receive:dashboard.receive,dispose(){
       syncCaptions(null);

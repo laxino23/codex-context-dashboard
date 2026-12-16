@@ -84,6 +84,7 @@ footer button{background:color-mix(in srgb,var(--sky) 16%,transparent);margin-le
 @container(max-width:420px){#usage b{display:none}}
 @container(max-width:375px){#prompts b,#git b,nav button>span:last-child:has(svg){display:none}}
 @container(max-width:240px){#git strong,#next b{display:none}}
+@container (min-width:330px){:host([data-question]) nav:has(#update[hidden]) :is(#prompts,#git,#usage) b{display:block}}
 
 :host([data-style=pill]) nav button{border-radius:99px}
 :host([data-style=classic]) nav button{border-radius:4px}
