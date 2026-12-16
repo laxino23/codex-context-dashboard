@@ -40,6 +40,21 @@ shasum -a 256 -c vendor.sha256
 
 The installed service remains separate from this checkout. The signed hot updater keeps the installed renderer files and checks their hashes. Changing these files requires an installer upgrade.
 
+## Optional login launch and automatic recovery
+
+On Apple Silicon Macs with the existing Dashboard service and Dock launcher, run `bash scripts/enable-startup.command` once to opt in. This installs a separate per-user LaunchAgent. Installation leaves the current session open. At the next macOS login it waits for the service and starts ChatGPT through the Dashboard helper. Quitting ChatGPT later leaves it closed until you open it again or log back in.
+
+The agent listens for desktop launches, including updater relaunches. During the first eight seconds it can request one normal quit and reopen if the only matching ChatGPT process lacks debugging flags and two checks confirm the missing port. It never force quits. Wait for the toolbar before typing or starting a task, as a restart can interrupt early work and the agent does not replay deep links. A 60-second cooldown survives agent restarts. Older sessions and unsuccessful recoveries retain the standard restart prompt.
+
+To disable both features without affecting the toolbar or the Dock launcher, run the following in Terminal.
+
+```sh
+launchctl disable "gui/$(id -u)/local.codex.dashboard.startup"
+launchctl bootout "gui/$(id -u)/local.codex.dashboard.startup"
+```
+
+To re-enable them, run `launchctl enable "gui/$(id -u)/local.codex.dashboard.startup"` and log in again.
+
 ## Using the dashboard
 
 The login service checks for an ordinary ChatGPT launch when disconnected. Two consecutive 12-second checks with one matching desktop process trigger a read-only preflight. If the port is absent, Codex Dashboard offers a restart once per app launch. Cancelling leaves all sessions running. Clicking the Dock launcher can request the choice again. The app checks the process and connection again after confirmation. The service does not automatically quit ChatGPT or open it after the user has closed it.
