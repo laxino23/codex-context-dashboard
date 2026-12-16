@@ -1,6 +1,6 @@
 // Shared by the preference store and the injected renderer. Keep the four
 // status chips independent so existing layouts still load without migration.
-export const quickIds = ['git', 'usage', 'update', 'next', 'prompts'];
+export const quickIds = ['git', 'usage', 'update', 'next', 'optimize', 'prompts'];
 export const extraColors = [...quickIds, 'weekly'];
 
 export function quickSettings({mk, t, buildColorList, settings, save, refresh, activeScheme}) {
@@ -9,7 +9,7 @@ export function quickSettings({mk, t, buildColorList, settings, save, refresh, a
   section.append(mk('div', 'settings-sec-head', t('quickHeading')));
   const dark = activeScheme === 'dark';
   const muted = dark ? '#a1a8b8' : '#586175', violet = dark ? '#989ffb' : '#5759b4';
-  const list = buildColorList(quickOrder.map(id => [id, 'quick_' + id, id === 'next' ? violet : muted]));
+  const list = buildColorList(quickOrder.map(id => [id, 'quick_' + id, (id === 'next' || id === 'optimize') ? violet : muted]));
   section.append(list);
   let dragging;
   function change(patch, id, selector = '.bar-switch') {

@@ -1,8 +1,5 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { runReadOnly } from './local-tools.js';
+import { runDraft } from './local-tools.js';
 import { readFinalReply } from './session-parser.js';
 
 export async function draftNext(reply,language,signal,launch) {
@@ -17,17 +14,9 @@ export async function draftNext(reply,language,signal,launch) {
     'Use at most two short sentences. No labels, quotes, formatting or slash commands.',
     JSON.stringify({assistantReply:text.length>6000 ? text.slice(0,1500)+'\n[…]\n'+text.slice(-4500) : text}),
   ].join('\n');
-  const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'dashboard-next-'));
-  try {
-    const answer=(await runReadOnly(prompt,{cwd,signal,launch,timeout:60000,extra:[
-      '--disable','shell_tool','--disable','unified_exec','--disable','memories','--disable','multi_agent',
-      '-c','project_doc_max_bytes=0','-c','model_reasoning_effort="low"',
-    ]})).trim();
-    if (!answer || answer.length>600 || /^[\/!`]|[\p{Cc}\p{Zl}\p{Zp}]/u.test(answer)) throw Error('Invalid draft');
-    return answer;
-  } finally {
-    try { fs.rmdirSync(cwd); } catch { /* Only remove an empty directory. */ }
-  }
+  const answer=await runDraft(prompt,signal,launch);
+  if (!answer || answer.length>600 || /^[\/!`]|[\p{Cc}\p{Zl}\p{Zp}]/u.test(answer)) throw Error('Invalid draft');
+  return answer;
 }
 
 // One request per chat. Only a fresh click starts a generation.

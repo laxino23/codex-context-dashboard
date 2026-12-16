@@ -3,6 +3,8 @@ import { resolveLanguage, localizeMetrics } from './locale.js';
 import { readFileSync } from 'node:fs';
 import { insightsPanel } from './insights-panel.js';
 import { homeMenus } from './home-menus.js';
+import { promptIssue } from './optimize-prompt.js';
+import { promptEditor } from './prompt-editor.js';
 import { quickTools } from './quick-tools.js';
 import { repoMenu } from './repo-menu.js';
 import { extraColors, quickIds, quickSettings } from './composer-settings.js';
@@ -88,7 +90,7 @@ export function buildPulseBundle(version, prefs) {
       peakSpeed:'峰值速度',e2eSpeed:'含等待的均速',e2eShort:'含等待',e2eBasis:'已完成轮次的总输出 Token 数除以总耗时，包含等待首个 Token 的时间。',
       ttftShort:'首字等待中位数',ttft:'首字等待时间中位数',ttftBasis:'等待首个 Token 的时间中位数为 {p50}',
       quotaDisplayBoth:'同时显示',quotaDisplayWeekly:'仅周额度',quotaRingUnknown:'剩余额度未知',
-      quickHeading:'快捷工具栏',quick_git:'代码',quick_usage:'用量',quick_update:'更新',quick_next:'下一步',quick_prompts:'指令',
+      quickHeading:'快捷工具栏',quick_git:'代码',quick_usage:'用量',quick_update:'更新',quick_next:'下一步',quick_optimize:'优化提示词',quick_prompts:'指令',
       barColorQuota:'额度圆环与数字',barColorWeekly:'周额度',barColorCacheHit:'缓存命中率',
       barColorContext:'上下文',cacheChipMode:'用量与缓存',cacheChipModeBoth:'总量和命中率',
       barContextChipMode:'上下文标签',barVisualStyle:'按钮样式',barVisualStylePill:'圆角',barVisualStyleClassic:'平铺',
@@ -103,7 +105,7 @@ export function buildPulseBundle(version, prefs) {
       peakSpeed:'Peak speed',e2eSpeed:'Including wait time',e2eShort:'Including wait',e2eBasis:'Output tokens divided by total time for completed turns, including the wait for the first token.',
       ttftShort:'First token (median)',ttft:'Median time to first token',ttftBasis:'Median time to first token {p50}',
       quotaDisplayBoth:'Both',quotaDisplayWeekly:'Weekly only',quotaRingUnknown:'Remaining quota unknown',
-      quickHeading:'Quick tools',quick_git:'Code',quick_usage:'Usage',quick_update:'Update',quick_next:'Next',quick_prompts:'Prompts',
+      quickHeading:'Quick tools',quick_git:'Code',quick_usage:'Usage',quick_update:'Update',quick_next:'Next',quick_optimize:'Optimize prompt',quick_prompts:'Prompts',
       barColorQuota:'Quota ring and values',barColorWeekly:'Weekly quota',barColorCacheHit:'Cache hit rate',
       barColorContext:'Context',cacheChipMode:'Tokens & cache',cacheChipModeBoth:'Both',modeAuto:'Match app',
       barContextChipMode:'Context label',barVisualStyle:'Button style',barVisualStyleClassic:'Flat',
@@ -132,6 +134,6 @@ export function buildPulseBundle(version, prefs) {
       const tokenUnit=language.language==='en'?(total===1?'token':'tokens'):'Token';
       patchText(val.children[1],tokenUnit);
       const title=full(total)+' '+tokenUnit;`);
-  const factories = '{homeMenus:'+homeMenus+',pickerCss:'+JSON.stringify(pickerCss)+',quickIds:' + JSON.stringify(quickIds) + ',quickSettings:' + quickSettings + ',insightsPanel:' + insightsPanel + ',resolveLanguage:' + resolveLanguage + ',localizeMetrics:' + localizeMetrics + ',repoMenu:' + repoMenu + ',quickTools:' + quickTools + ',commands:' + commands + ',quickCss:' + JSON.stringify(quickCss) + ',i18n:' + language + ',theme:' + extendColors(upstream('theme')) + ',usage:' + usage + ',install:' + ui + '}';
+  const factories = '{promptIssue:'+promptIssue+',promptEditor:'+promptEditor+',homeMenus:'+homeMenus+',pickerCss:'+JSON.stringify(pickerCss)+',quickIds:' + JSON.stringify(quickIds) + ',quickSettings:' + quickSettings + ',insightsPanel:' + insightsPanel + ',resolveLanguage:' + resolveLanguage + ',localizeMetrics:' + localizeMetrics + ',repoMenu:' + repoMenu + ',quickTools:' + quickTools + ',commands:' + commands + ',quickCss:' + JSON.stringify(quickCss) + ',i18n:' + language + ',theme:' + extendColors(upstream('theme')) + ',usage:' + usage + ',install:' + ui + '}';
   return '(' + installDesktop + ')(' + JSON.stringify(version) + ',' + factories + ',' + setMarkup + ',' + JSON.stringify(prefs).replaceAll('<','\\u003c') + ')';
 }

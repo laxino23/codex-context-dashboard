@@ -12,6 +12,7 @@ import { AgyMetricsAdapter, mapQuotaGroups } from './agy-adapter.js';
 
 import { repositoryLookup } from './repository.js';
 import { activeDirectory, activeSession, projectDirectory, SideChats } from './local-tools.js';
+import { PromptOptimizer } from './optimize-prompt.js';
 import { NextPrompts } from './next-prompt.js';
 import { readFileSync } from 'node:fs';
 import { updater } from './updates.js';
@@ -26,6 +27,7 @@ export async function start(release) {
   const store = new QuotaStore();
   const monitor = new SessionMonitor();
   const side = new SideChats(thread => activeDirectory(monitor,thread));
+  const optimizer = new PromptOptimizer();
   const next = new NextPrompts(thread => activeSession(monitor,thread));
   const adapter = new AgyMetricsAdapter({monitor});
   const prefs = new PrefsStore();
@@ -56,13 +58,14 @@ export async function start(release) {
     }
     const cwd=activeDirectory(monitor,status.thread);
     const chat=side.poll(status.thread,cwd,status.side,status.parked);
+    const optimization=optimizer.poll(status);
     const draft=next.poll(status.thread,status.next,status.parkedNext);
     if (!status.thread) {
       clearWorkspace();
       const {projectId}=status;
       // Drafts may show a repository but never receive a branch or BTW scope.
       const local=projectId ? {thread:null,projectId,...readRepo(projectDirectory(projectId))} : undefined;
-      return {...metrics,insights,local};
+      return {...metrics,insights,local,optimization};
     }
     last = metrics;
     if (workspace?.thread!==status.thread || workspace?.cwd!==cwd) {
@@ -71,12 +74,12 @@ export async function start(release) {
     const {scope}=workspace;
     const action=status.action?.thread===status.thread && status.action.scope===scope ? status.action : null;
     const local={thread:status.thread,available:!!cwd,scope,...draft,...readRepo(cwd,action,status.language),...chat};
-    return {...metrics,local,insights};
+    return {...metrics,local,insights,optimization};
   };
   const previewOnly = args.includes('--preview-only');
   const cdp = previewOnly ? null : new CdpClient({
-    port: portArg('--port', 9222), version, getBundleCode, onRpc, onRendered:updates?.tick, onMissingComposer:clearWorkspace,
-    onUnmount:()=>{ clearWorkspace(); side.close(); next.close(); },
+    port: portArg('--port', 9222), version, getBundleCode, onRpc, onRendered:updates?.tick, onMissingComposer:()=>{ clearWorkspace(); optimizer.close(); },
+    onUnmount:()=>{ clearWorkspace(); side.close(); next.close(); optimizer.close(); },
     onStatusChange: s => console.log('[quota]',new Date().toISOString(),
       s.connected ? (s.mounted ? 'Mounted' : 'Waiting for composer') : s.lastError),
   });
@@ -116,6 +119,7 @@ export async function start(release) {
   void store.get();
   async function stop() {
     next.close();
+    optimizer.close();
     side.close();
     await Promise.all([cdp?.cleanup(), server?.stop()]);
     process.exit(0);

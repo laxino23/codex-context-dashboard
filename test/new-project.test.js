@@ -87,7 +87,7 @@ test('composer stays aligned and draft repositories never cross project boundari
       check(api.status().projectId===a);
       api.update({local:{thread:null,projectId:a,repository:{git:true,branch:'main',github:'org/repo',branches:[]}}});
       api.status();
-      check(root.querySelectorAll('nav button').length===5 && !root.querySelector('#github'));
+      check(root.querySelectorAll('nav > *').length===6 && root.querySelector('#optimize + #undo-optimize') && !root.querySelector('#github'));
       check(root.querySelector('#git').title.includes('org/repo'));
       root.querySelector('#git').click();
       check(root.querySelector('#repository').textContent.includes('org/repo'));
@@ -105,7 +105,7 @@ test('composer stays aligned and draft repositories never cross project boundari
       api.update({dashboardUpdate:{phase:'ready'},local:{thread:b,scope:a,nextTurn:crypto.randomUUID(),available:true,sideScope:a,
         repository:{git:true,branch:'feature/'+'x'.repeat(80),branches:[],github:'org/repo',dirty:1234}}});
       api.status();
-      for (const width of [280,350,376,420,421,460,491,580,651,736]) {
+      for (const width of [280,320,350,366,376,420,421,460,491,496,541,580,581,610,636,651,736]) {
         root.host.style.width=width+'px';
         check(root.querySelector('nav').scrollWidth<=width);
       }

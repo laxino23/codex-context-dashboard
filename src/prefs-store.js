@@ -73,9 +73,11 @@ function clean(patch) {
     } else if (key === 'quickOrder' || key === 'quickHidden') {
       if (!Array.isArray(value) || new Set(value).size !== value.length || !value.every(id => quickIds.includes(id))) continue;
       const ids = [...value];
-      // Preserve the order from installations with the original four tools.
-      if (key === 'quickOrder' && ids.length === quickIds.length-1 && !ids.includes('update'))
-        ids.splice(ids.indexOf('next'),0,'update');
+      // Keep existing custom layouts from both earlier toolbar versions.
+      if (key === 'quickOrder' && ids.includes('next') && !ids.includes('optimize')) {
+        if (!ids.includes('update')) ids.splice(ids.indexOf('next'),0,'update');
+        ids.splice(ids.indexOf('next')+1,0,'optimize');
+      }
       if (key === 'quickHidden' || ids.length === quickIds.length) values[key] = ids;
     } else if (key === 'barColors') {
       if (value && typeof value === 'object' && !Array.isArray(value)) values[key] = palette.normalizeBarColors(value);

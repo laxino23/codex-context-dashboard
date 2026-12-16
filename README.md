@@ -10,7 +10,7 @@ The setting applies to dashboard cards, turn reports, Git and GitHub actions, pr
 
 ## Automatic updates
 
-If you already use the macOS login service and Dock launcher, enable updates once from a clean, signed main checkout. This requires Node 22+, Git with SSH signature support and the Apple command line tools. Finish any temporary side chats and Next requests first. The one-time upgrade replaces the companion and launcher, keeps backups beside the installation and restarts only the companion.
+If you already use the macOS login service and Dock launcher, enable updates once from a clean, signed main checkout. This requires Node 22+, Git with SSH signature support and the Apple command line tools. Finish any temporary side chats, Next requests and prompt edits first. The one-time upgrade replaces the companion and launcher, keeps backups beside the installation and restarts only the companion.
 
 ```sh
 git clone https://github.com/laxino23/codex-context-dashboard.git
@@ -20,7 +20,7 @@ bash scripts/enable-updates.command
 
 While the desktop toolbar is mounted, the installed service checks GitHub on startup and every 6 hours. The **Update** button appears to the left of **Next** only after a new build has downloaded and passed verification. A one-time notice appears when the toolbar is idle. Installation starts automatically after eight seconds, or you can click **Update** to skip the wait. Hiding the button in Settings also suppresses the notice. Use **Usage → Diagnostics → Check for updates** to check manually or see the last check time. Checks within 30 seconds reuse the last result. Preview and development runs do not check for updates. Only the public dashboard repository is queried. The service does not upload chats, preferences or project files.
 
-A verified build waits for Settings, Usage, menus, temporary side chats (including hidden chats) and Next requests to close. The toolbar briefly disappears while macOS restarts its background service. ChatGPT stays open and the native draft remains in place. The previous version stays active if the download or preflight fails. A new build must complete three mounted refreshes within 45 seconds. If it crashes or times out, the login service returns to the last working build and skips the failed commit.
+A verified build waits for Settings, Usage, menus, temporary side chats (including hidden chats), prompt previews, pending prompt undo and Next requests to clear. The toolbar briefly disappears while macOS restarts its background service. ChatGPT stays open and the native draft remains in place. The previous version stays active if the download or preflight fails. A new build must complete three mounted refreshes within 45 seconds. If it crashes or times out, the login service returns to the last working build and skips the failed commit.
 
 ### Publishing
 
@@ -80,7 +80,7 @@ Choose **Usage** (用量) beside Code. The five sections show the overview, chat
 
 ## Quick controls
 
-Open **Settings** from the context card. **Quick tools** lets you recolor, hide or reorder Code, Usage, Update, Next and Prompts. Drag a row or use the arrow buttons. These choices are separate from the status bar layout. Both bars share the appearance and button style. **Reset** restores both layouts and their colors.
+Open **Settings** from the context card. **Quick tools** lets you recolor, hide or reorder Code, Usage, Update, Next, Optimize prompt and Prompts. Drag a row or use the arrow buttons. These choices are separate from the status bar layout. Both bars share the appearance and button style. **Reset** restores both layouts and their colors.
 
 **Weekly quota** follows the quota color until you choose a separate color. Low quota and high context use retain their warning colors. **Tokens & cache** can show either value or both. The hit rate supports a fixed color or automatic thresholds.
 
@@ -99,6 +99,10 @@ When the floating summary is visible, the dashboard keeps the transcript and com
 Generation continues when you switch chats or apps. Each chat keeps its own request. The dashboard fills the original empty composer without bringing the app to the front. If the editor is unavailable, the draft waits until you return. Clicking Cancel, typing, adding an attachment, receiving a suggestion or starting a new turn in that chat discards its pending result. Requests stay in memory and are cleared when the desktop connection closes.
 
 Each generation uses the signed-in Codex account and consumes quota. Cancellation may still incur usage. The dashboard sends the latest completed assistant reply from the matched local session to Codex with drafting instructions. Long replies are limited to the first 1,500 and last 4,500 characters. It runs the ephemeral CLI from an empty temporary directory with low reasoning effort, read-only access and shell tools disabled. No generation runs on hover, in the HTTP preview or without a matching completed reply.
+
+**Optimize prompt** (优化提示词) works with plain text in new and existing chats. Click **Generate preview** to send the draft to the signed-in Codex account. This uses quota, including when cancelled. The optimizer uses the same isolated CLI settings as Next. It receives the draft and rewriting instructions, without chat history or project files. Remove sensitive data first. The toolbar blocks some common key formats, commands, drafts over 12,000 characters, attachments and rich content.
+
+The optimizer asks Codex to keep the original language, intent and permissions while clarifying the goal, constraints, safeguards and checks. Review the result for changes in meaning. **Replace draft** inserts it for editing without sending. The arrow to the right of the divider restores the previous draft once. Editing the draft, switching chats or reloading the toolbar clears the preview and undo state. The two controls move and hide together in Settings.
 
 **Prompts** (指令) offers two ways to continue in a new chat. **Start fresh from the plan** (按计划另开对话) keeps the original chat open. **Continue in a new chat** (新对话交接) asks Codex to archive the original only after confirming that the new chat has the same title and project and has started work. Both options insert instructions for review. The dashboard never archives a conversation itself.
 

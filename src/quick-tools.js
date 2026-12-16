@@ -1,4 +1,4 @@
-export function quickTools({editorView,homeMenus,insightsPanel,prefs,getTools,save,version,repoMenu,markup,commands,css,conversationId,identity,getLanguage=()=>'zh-CN'}) {
+export function quickTools({editorView,promptEditor,promptIssue,homeMenus,insightsPanel,prefs,getTools,save,version,repoMenu,markup,commands,css,conversationId,identity,getLanguage=()=>'zh-CN'}) {
   const tr=(zh,en)=>getLanguage().startsWith('zh')?zh:en;
   const promptsFor=(thread,repo)=>commands(thread,repo,tr('zh-CN','en'));
   const host=document.createElement('div');
@@ -31,6 +31,8 @@ export function quickTools({editorView,homeMenus,insightsPanel,prefs,getTools,sa
     github:'<path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.21.68-.48v-1.87c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.6 9.6 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.86v2.76c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/>',
     star:'<path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z"/>',
     update:'<path d="M20 8a9 9 0 1 0 .6 6M20 3v5h-5M12 7v10m-4-4 4 4 4-4"/>',
+    undo:'<path d="M9 5 3 11l6 6M3 11h11a7 7 0 0 1 7 7v1"/>',
+    optimize:'<path d="m3 17 11-11 4 4L7 21H3v-4Zm8-8 4 4M5 2v6M2 5h6m11 9v6m-3-3h6"/>',
     next:'<path d="M3 5v5a4 4 0 0 0 4 4h13m-6-6 6 6-6 6"/>',
     bars:'<path d="M4 20V10m8 10V4m8 16v-6" stroke-width="3.5"/>',
     down:'<path d="m7 10 5 5 5-5"/>',left:'<path d="m15 5-7 7 7 7"/>',
@@ -52,6 +54,16 @@ export function quickTools({editorView,homeMenus,insightsPanel,prefs,getTools,sa
   const usage=toolButton('usage','bars');
   const update=toolButton('update','update');
   const nextButton=toolButton('next','next','violet');
+  const optimizeGroup=add(nav,'div','','optimize-group');
+  optimizeGroup.setAttribute('role','group');
+  optimizeGroup.style.setProperty('--tone','var(--pulse-bar-optimize,var(--violet))');
+  const optimize=toolButton('optimize','optimize','violet');
+  optimizeGroup.append(optimize);
+  const undo=add(optimizeGroup,'button');
+  undo.type='button';
+  undo.id='undo-optimize';
+  undo.disabled=true;
+  icon(undo,'undo');
   const prompts=toolButton('prompts','star');
   icon(prompts,'down');
   const panel=(id,cls='panel')=>{
@@ -425,6 +437,8 @@ export function quickTools({editorView,homeMenus,insightsPanel,prefs,getTools,sa
     getScope:()=>scope,getThread:()=>conversationId(current)===thread?thread:null});
   const dashboard=insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu});
   const events=new AbortController();
+  const optimizer=promptEditor({button:optimize,undo,panel,add,tr,show,hide,opened,position,notify,closeMenu,
+    current:()=>current,identity,editorView,promptIssue,isPreview,signal:events.signal});
   for (const type of ['beforeinput','compositionstart','input']) document.addEventListener(type,e=>{
     if (!drafts.size) return;
     const box=e.target.closest?.('[class*="ComposerLayoutRoot"]');
@@ -450,6 +464,7 @@ export function quickTools({editorView,homeMenus,insightsPanel,prefs,getTools,sa
     syncCaptions();
     renderUpdate();
     renderNext();
+    optimizer.render();
     dashboard.localize();
     closeMenu();hide(tip);
     menu.replaceChildren();sub.replaceChildren();
@@ -492,7 +507,7 @@ export function quickTools({editorView,homeMenus,insightsPanel,prefs,getTools,sa
     if (host.dataset.style!==style) host.dataset.style=style;
     host.toggleAttribute('data-contrast',theme!==appTheme);
     for (const button of nav.children) {
-      const key='--pulse-bar-'+button.id;
+      const key='--pulse-bar-'+(button===optimizeGroup ? 'optimize' : button.id);
       const color=strip?.style.getPropertyValue(key) || '';
       if (host.style.getPropertyValue(key)!==color) host.style.setProperty(key,color);
     }
@@ -506,18 +521,22 @@ export function quickTools({editorView,homeMenus,insightsPanel,prefs,getTools,sa
     const visible=[];
     for (const id of quickOrder) {
       const button=root.getElementById(id);
-      button.hidden=quickHidden.includes(id) || (button===update && !updateReady) || (isPreview() && (button===usage || button===nextButton || button===update));
-      button.removeAttribute('data-split');
-      nav.append(button);
-      if (!button.hidden) visible.push(button);
+      button.hidden=quickHidden.includes(id) || (button===update && !updateReady) || (isPreview() && (button===usage || button===optimize || button===nextButton || button===update));
+      const item=button===optimize ? optimizeGroup : button;
+      item.hidden=button.hidden;
+      item.removeAttribute('data-split');
+      nav.append(item);
+      if (!item.hidden) visible.push(item);
     }
     if (visible.length>1) {
       let split=Math.ceil(visible.length/2);
+      if (visible[split-1]===nextButton && visible[split]===optimizeGroup) split--;
       if (visible[split]===nextButton && visible[split-1]===update) split--;
       if (split) visible[split].dataset.split='';
     }
     host.toggleAttribute('data-empty',!visible.length);
     if (nextButton.hidden) drafts.clear();
+    if (optimize.hidden) optimizer.reset();
     if (prompts.hidden || git.hidden) closeMenu();
     if (usage.hidden) dashboard.close();
   }
@@ -535,7 +554,7 @@ export function quickTools({editorView,homeMenus,insightsPanel,prefs,getTools,sa
   function mount(found,theme,data,mounted=true) {
     const id=conversationId(found);
     if (!found || thread!==id || current?.box!==found.box || current?.projectId!==found.projectId) {
-      closeMenu();parkSide();hide(tip);
+      optimizer.reset();closeMenu();parkSide();hide(tip);
       dashboard.close();
       host.remove();
     }
@@ -597,10 +616,10 @@ export function quickTools({editorView,homeMenus,insightsPanel,prefs,getTools,sa
     const action=repositories.take();
     return action && action.scope===scope ? action : null;
   }
-  return {mount,place,syncLanguage,syncTools,takeAction,updateNotice,syncUpdate,nextPackets,syncNext,parked:()=>Array.from(parked.values(),packet),
-    canReload:()=>!session && !parked.size && !drafts.size && !dashboard.isOpen() && !opened(menu) && !repositories.isOpen(),
+  return {mount,place,syncLanguage,syncTools,takeAction,updateNotice,syncUpdate,nextPackets,syncNext,optimizer,parked:()=>Array.from(parked.values(),packet),
+    canReload:()=>!optimizer.active() && !session && !parked.size && !drafts.size && !dashboard.isOpen() && !opened(menu) && !repositories.isOpen(),
     query:dashboard.query,receive:dashboard.receive,dispose(){
-      syncCaptions(null);
+      optimizer.reset();syncCaptions(null);
       appearance.disconnect();
       dashboard.close();clearTimeout(timer);events.abort();drafts.clear();closeMenu();closeSide();parked.clear();host.remove();
     }};

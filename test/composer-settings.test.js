@@ -22,10 +22,11 @@ test('quick tools and weekly colors survive restart independently of the four st
     barHidden:['speed'],barColors:{git:'#abc',usage:'#123456',next:'#080',prompts:'#f40',
       quota:'#abc',weekly:'#9F2',token:'#085',cacheHitHigh:'#ace',unknown:'#111',speed:'url(foo)'}
   });
-  assert.deepEqual(prefs.quickOrder,['prompts','git','update','next','usage']);
+  assert.deepEqual(prefs.quickOrder,['prompts','git','update','next','optimize','usage']);
   assert.deepEqual(prefs.barColors,{git:'#aabbcc',usage:'#123456',next:'#008800',prompts:'#ff4400',
     quota:'#aabbcc',weekly:'#99ff22',token:'#008855',cacheHitHigh:'#aaccee'});
   assert.deepEqual(new PrefsStore(file).get(),prefs);
+  assert.deepEqual(store.set({quickOrder:['prompts','git','update','next','usage']}),prefs);
   assert.deepEqual(store.set({quickOrder:['git','git','usage','next'],quickHidden:['test']}),prefs);
   assert.deepEqual(store.set({quickOrder:['git'],quickHidden:['git','git']}),prefs);
   assert.deepEqual(store.set({quickHidden:prefs.quickOrder}).barHidden,['speed']);
@@ -70,7 +71,7 @@ for (const language of ['zh-CN','en']) {
         const click=selector=>s.querySelector(selector).click();
         const color=(root,sel)=>getComputedStyle(root.querySelector(sel)).color;
         const rect=e=>e.getBoundingClientRect();
-        const order=()=>[...q.querySelectorAll('nav button')].map(e=>e.id).join();
+        const order=()=>[...q.querySelectorAll('nav button:not(#undo-optimize)')].map(e=>e.id).join();
         await wait();
         check(tools.parentNode===native.parentNode && rect(tools).x>=rect(native).right,'home row');
         check(caption.dataset.codexCaption===(zh?undefined:'This computer'),'device translation');
@@ -154,18 +155,25 @@ for (const language of ['zh-CN','en']) {
         click('#pulse-settings-toggle');
         check(!api.status().canReload,'defer during settings');
         const names=[...s.querySelectorAll('.quick-settings .bar-color-label')].map(e=>e.textContent).join();
-        check(names===(zh?'代码,用量,更新,下一步,指令':'Code,Usage,Update,Next,Prompts'),'localized settings');
+        check(names===(zh?'代码,用量,更新,下一步,优化提示词,指令':'Code,Usage,Update,Next,Optimize prompt,Prompts'),'localized settings');
         check(s.querySelector('#pulse-settings-body').scrollWidth<=s.querySelector('#pulse-settings-body').clientWidth,'settings width');
+        const optimize=q.querySelector('#optimize'),undo=q.querySelector('#undo-optimize');
+        check(optimize.textContent===(zh?'优化提示词':'Optimize prompt') && undo.disabled,'localized optimizer');
+        click('[data-bar-color-row=optimize] .bar-switch');
+        check(!optimize.offsetWidth && !undo.offsetWidth,'hide both controls');
+        click('[data-bar-color-row=optimize] .bar-switch');
+        check(optimize.offsetWidth && undo.offsetWidth,'show both controls');
         click('[data-bar-color-row=usage] .bar-switch');
         click('[data-bar-color-row=next] .bar-move-btn');
-        check(q.querySelector('#usage').hidden && order()==='git,usage,next,update,prompts','order and visibility');
-        for (const [id,hex] of Object.entries({git:'#315fc4',weekly:'#7c3aed',token:'#315fc4',cacheHit:'#16a34a'}))
+        check(q.querySelector('#usage').hidden && order()==='git,usage,next,update,optimize,prompts','order and visibility');
+        for (const [id,hex] of Object.entries({git:'#315fc4',optimize:'#315fc4',weekly:'#7c3aed',token:'#315fc4',cacheHit:'#16a34a'}))
           click('[data-bar-color-slot='+id+'][data-bar-color-preset="'+hex+'"]');
         click('[data-theme-mode-choice=dark]');
         click('[data-bar-visual-style-choice=classic]');
         await wait();
         check(tools.dataset.theme==='dark' && tools.dataset.style==='classic','manual appearance');
         check(color(q,'#git')===color(s,'#cache-total-num'),'shared palette');
+        check(color(q,'#optimize')===color(q,'#git') && color(q,'#undo-optimize')===color(q,'#git'),'shared optimizer color');
         check(color(s,'#cache-hit')!==color(s,'#cache-total-num'),'independent hit rate');
         const weekly=color(s,'#quota-text [data-window=weekly]');
         check(weekly!==color(s,'#quota-text'),'independent weekly quota');
@@ -182,7 +190,7 @@ for (const language of ['zh-CN','en']) {
         check(saved.quickHidden.join()==='usage' && saved.quickOrder.join()===order() && saved.barColors.weekly==='#7c3aed','persistence');
         click('#bar-customize-reset');
         await wait();
-        check(order()==='git,usage,update,next,prompts' && !q.querySelector('#usage').hidden,'reset tools');
+        check(order()==='git,usage,update,next,optimize,prompts' && !q.querySelector('#usage').hidden,'reset tools');
         check(tools.dataset.theme==='light' && !tools.style.getPropertyValue('--pulse-bar-git'),'reset theme');
         check(box.firstElementChild.textContent==='Draft','draft intact');
         const editor=box.firstElementChild, next=q.querySelector('#next');

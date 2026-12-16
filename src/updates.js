@@ -109,7 +109,7 @@ export function updater(release,reload,stage=stageUpdate) {
       // Never restart on the same poll that first delivers the ready state.
       if (status.updateNotice==='shown') installAfter ??= now+8000;
       if (status.updateNotice!=='install' && (installAfter==null || now<installAfter)) return;
-      if (!status.canReload || status.action || status.next || status.side || status.parked?.length ||
+      if (!status.canReload || status.action || status.next || status.optimize || status.side || status.parked?.length ||
           Object.keys(status.changes || {}).length) return;
       try {
         release.activate(ready);

@@ -45,7 +45,7 @@ test('one background check, deferred while panels, actions or drafts are active'
   updates.tick({...idle,updateNotice:'shown'},2000);
   updates.tick({...idle,updateNotice:'shown'},9999);
   assert.equal(reloads,0);
-  for (const busy of [{canReload:false},{side:{}},{next:{}},{action:{}},{parked:[{}]},{changes:{language:'en'}}])
+  for (const busy of [{canReload:false},{side:{}},{next:{}},{optimize:{}},{action:{}},{parked:[{}]},{changes:{language:'en'}}])
     updates.tick({...idle,updateNotice:'shown',...busy},10000);
   assert.equal(reloads,0);
   updates.tick({...idle,updateNotice:'shown'},10000);

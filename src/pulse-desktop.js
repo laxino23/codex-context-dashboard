@@ -316,7 +316,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     if (e.source === window && e.origin === location.origin && e.data?.type === 'mcp-notification' &&
       ['account/rateLimits/updated','turn/completed'].includes(e.data.method)) refresh = true;
   };
-  const quick=factories.quickTools({editorView,homeMenus:factories.homeMenus,insightsPanel:factories.insightsPanel, prefs, getTools:surface.quickPreferences,
+  const quick=factories.quickTools({editorView,promptEditor:factories.promptEditor,promptIssue:factories.promptIssue,homeMenus:factories.homeMenus,insightsPanel:factories.insightsPanel, prefs, getTools:surface.quickPreferences,
     save:host.setPreferences, version, repoMenu:factories.repoMenu,markup:setMarkup,commands:factories.commands,css:factories.quickCss,conversationId,identity,getLanguage:()=>prefs.language});
   let missingRow, misses=0, retryAfter=0;
   function stripReady(row) {
@@ -345,7 +345,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     const side=quick.mount(found,theme(),snapshot?.local,mounted);
     const canReload = mounted && quick.canReload() &&
       !row.querySelector('[data-ag-pulse-bar]')?.shadowRoot?.querySelector('#pulse-settings-dialog[data-open]');
-    const result = { canReload, updateNotice:quick.updateNotice(canReload), insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), ...quick.nextPackets(mounted), side, parked:mounted ? quick.parked() : [], version, mounted, thread:conversationId(found), projectId:found?.projectId, refresh, changes };
+    const result = { canReload, updateNotice:quick.updateNotice(canReload), insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), ...quick.nextPackets(mounted), optimize:quick.optimizer.packet(mounted), side, parked:mounted ? quick.parked() : [], version, mounted, thread:conversationId(found), projectId:found?.projectId, refresh, changes };
     refresh = false;
     changes = {};
     return result;
@@ -373,8 +373,10 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
   window.__agPulseUsageFactory = options => factories.usage({...options, onScope:null, guideDismissed:true});
   window.__codexQuota = { status, update(value) {
     const initial = !snapshot || snapshot.speed?.conversationId !== value.speed?.conversationId;
-    snapshot = value;
+    const {optimization,...dashboard}=value;
+    snapshot = dashboard;
     if (value.dashboardUpdate) quick.syncUpdate(value.dashboardUpdate.phase);
+    quick.optimizer.receive(optimization);
     if (value.local) quick.syncNext(value.local);
     if (value.insights) quick.receive(value.insights);
     if (initial) surface.metricsReady?.();
