@@ -70,10 +70,11 @@ export function runReadOnly(prompt,{cwd,signal,launch=spawn,extra=[],timeout=180
   });
 }
 
-export async function runDraft(prompt,signal,launch) {
+export async function runDraft(prompt,signal,launch,model) {
   const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'dashboard-draft-'));
   try {
     return (await runReadOnly(prompt,{cwd,signal,launch,timeout:60000,extra:[
+      ...(model ? ['--model',model] : []),
       '--disable','shell_tool','--disable','unified_exec','--disable','memories','--disable','multi_agent',
       '--disable','multi_agent_v2','--disable','computer_use',
       '-c','project_doc_max_bytes=0','-c','model_reasoning_effort="low"',

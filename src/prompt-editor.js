@@ -31,8 +31,8 @@ export function promptEditor({button,undo,panel,add,tr,show,hide,opened,position
     if (!job) return;
     note.textContent=pending ? tr('正在优化，原文仍保留在输入框里。','Optimizing your prompt. The original is still in the composer.') :
       job.draft ? tr('请核对原意、限制和权限。替换后仍可编辑。','Check the intent, constraints and permissions. You can edit after replacing.') :
-      tr('仅将输入框文字交给 Codex 优化，会消耗额度。请先移除敏感信息。不会自动发送到对话。','Send only the draft to Codex for rewriting. This uses quota. Remove sensitive information first. Nothing is posted to the chat.');
-    preview.textContent=job.draft || '';
+      tr('使用 GPT-6.3 Astra（轻度推理）优化草稿，会消耗额度。请先移除敏感信息。不会自动发送到对话。','Rewrite with GPT-6.3 Astra (low reasoning). This uses quota. Remove sensitive information first. Nothing is posted to the chat.');
+    preview.textContent=job.preview || '';
     preview.hidden=!job.draft;
     cancel.textContent=job.draft ? tr('保留原文','Keep original') : tr('取消','Cancel');
     accept.hidden=pending;
@@ -55,18 +55,21 @@ export function promptEditor({button,undo,panel,add,tr,show,hide,opened,position
     close();
     forget();
   }
-  function read() {
+  // File chips stay local. The model only sees their position in the draft.
+  const chip=/⟦file:(\d+)⟧/g;
+  function read(files=[]) {
     const {box,editor}=current();
     if (!editor.isConnected || !editor.isContentEditable || !editor.getClientRects().length ||
         box.querySelector('[data-attachment]') ||
-        editor.querySelector('[contenteditable=false],[data-cumberbatch],[data-dictation-transcript],img,video,audio')) return;
+        editor.querySelector('[data-cumberbatch],[data-dictation-transcript],video,audio')) return;
     const view=editorView(editor);
     if (!view) {
-      if (editor.querySelector(':not(p,div,br)')) return;
+      if (editor.querySelector('[contenteditable=false],:not(p,div,br,span[data-prompt-literal-paste])')) return;
       return editor.innerText;
     }
     if (!view.editable || view.composing) return;
-    // Never flatten a mention, formatted block or other structured content.
+    // Codex marks pasted plain text, even when it has no visible formatting.
+    // Keep the original document for undo, including its paste metadata.
     const lines=[];
     const doc=view.state.doc;
     for (let i=0;i<doc.childCount;i++) {
@@ -75,13 +78,28 @@ export function promptEditor({button,undo,panel,add,tr,show,hide,opened,position
       let line='';
       for (let j=0;j<block.childCount;j++) {
         const node=block.child(j);
-        if (node.isText && !node.marks.length) line+=node.text;
+        if (node.isText && node.marks.every(mark=>['literalPaste','startend'].includes(mark.type.name))) line+=node.text;
         else if (node.type.name==='hard_break') line+='\n';
+        else if (node.type.name==='atMention') line+='⟦file:'+files.push(node)+'⟧';
         else return;
       }
       lines.push(line);
     }
-    return lines.join('\n');
+    const text=lines.join('\n');
+    if (files.length && text.match(chip)?.length!==files.length) return;
+    return text;
+  }
+  function paragraph(schema,line,files) {
+    if (!files.length) return schema.nodes.paragraph.create(null,line ? schema.text(line) : null);
+    const content=[];
+    let start=0;
+    for (const match of line.matchAll(chip)) {
+      if (match.index>start) content.push(schema.text(line.slice(start,match.index)));
+      content.push(files[Number(match[1])-1]);
+      start=match.index+match[0].length;
+    }
+    if (start<line.length) content.push(schema.text(line.slice(start)));
+    return schema.nodes.paragraph.create(null,content);
   }
   function unchanged(snapshot) {
     const found=current();
@@ -102,7 +120,7 @@ export function promptEditor({button,undo,panel,add,tr,show,hide,opened,position
     if (view) {
       const {schema,doc,tr:transaction}=view.state;
       const target=originalDoc || schema.topNodeType.create(null,text.split('\n').map(line=>
-        schema.nodes.paragraph.create(null,line ? schema.text(line) : null)));
+        paragraph(schema,line,snapshot.files)));
       transaction.replaceWith(0,doc.content.size,target.content);
       if (!transaction.doc.eq(target)) return false;
       view.dispatch(transaction);
@@ -137,8 +155,9 @@ export function promptEditor({button,undo,panel,add,tr,show,hide,opened,position
     if (!e.isTrusted || button.hidden || !current() || isPreview()) return;
     if (job) return close();
     closeMenu();
-    const source=read();
-    if (source===undefined) return notify(tr('仅支持纯文字，请先移除附件、引用或格式。','Use plain text without attachments, references or formatting.'),button);
+    const files=[];
+    const source=read(files);
+    if (source===undefined) return notify(tr('请先移除附件、非文件引用或富文本格式。','Remove attachments, non-file references or rich formatting first.'),button);
     const issue=promptIssue(source);
     if (issue) return notify({
       empty:tr('请先在输入框里写下需求。','Write a draft in the composer first.'),
@@ -148,7 +167,7 @@ export function promptEditor({button,undo,panel,add,tr,show,hide,opened,position
     }[issue],button);
     const {box,editor}=current();
     const {thread,projectId}=identity(box);
-    job={box,editor,thread,projectId,source,doc:editorView(editor)?.state.doc};
+    job={box,editor,thread,projectId,source,files,doc:editorView(editor)?.state.doc};
     render();
     accept.focus({preventScroll:true});
   };
@@ -199,12 +218,19 @@ export function promptEditor({button,undo,panel,add,tr,show,hide,opened,position
     receive(reply) {
       if (!job?.pending || job.id!==reply?.id || reply.pending) return;
       if (!unchanged(job)) return close();
-      if (promptIssue(reply.draft,20000)) {
+      const tokens=typeof reply.draft==='string' ? reply.draft.match(chip) || [] : [];
+      const mismatched=job.files.length && (tokens.length!==job.files.length ||
+        tokens.some((token,i)=>token!=='⟦file:'+(i+1)+'⟧'));
+      if (promptIssue(reply.draft,20000) || mismatched) {
         close();
-        return notify(tr('优化失败，已保留原文。请检查 Codex 登录状态和额度。','Could not optimize. Original kept. Check Codex sign-in and quota.'),button);
+        return notify(tr('未能生成有效预览，已保留原文。请重试。','No valid preview. Original kept. Please try again.'),button);
       }
       job.pending=false;
       job.draft=reply.draft;
+      job.preview=job.files.length ? reply.draft.replace(chip,(_,index)=>{
+        const {path,label,fsPath}=job.files[Number(index)-1].attrs;
+        return '@'+(path || fsPath || label);
+      }) : reply.draft;
       render();
     },
   };
