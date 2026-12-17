@@ -16,8 +16,8 @@ import { installDesktop } from './pulse-desktop.js';
 import { setMarkup } from './pulse-markup.js';
 
 const require = createRequire(import.meta.url);
-const upstreamColors = require('../vendor/agy-1.0.33/theme.cjs')().BAR_COLOR_KEYS;
-const upstream = name => require('../vendor/agy-1.0.33/' + name + '.cjs').toString();
+const upstreamColors = require('../vendor/agy-1.0.34/theme.cjs')().BAR_COLOR_KEYS;
+const upstream = name => require('../vendor/agy-1.0.34/' + name + '.cjs').toString();
 function replace(source, marker, value) {
   const next = source.replace(marker, () => value);
   if (next === source) throw Error('AGY adapter marker missing: ' + marker);
@@ -27,6 +27,24 @@ function replace(source, marker, value) {
 export function buildPulseBundle(version, prefs) {
   let ui = dashboardWidget(upstream('inline-widget'));
   const hook = (marker, value) => { ui = replace(ui, marker, value); };
+  // Only the native turn disclosure has a stable Codex equivalent. Keep
+  // Pulse's opt-in, manual collapse tracking and modal guard.
+  hook(/  const AUTO_EXPAND_SCAN_SELECTOR=[\s\S]*?(?=  const blockExpandVisible=)/, `
+  const disclosure='main [data-turn-summary-slot="true"][data-turn-section="disclosure"] button[data-turn-disclosure-button]';
+  const AUTO_EXPAND_SCAN_SELECTOR=disclosure+'[aria-expanded="false"]';
+  let blockExpandObserver=null,blockExpandScanTimer=0,blockExpandClickListener=null;
+  const blockExpandKind=el=>el?.matches(disclosure)&&!el.closest('[contenteditable],[data-message-author-role=user]')?'work':null;
+`);
+  hook(/  const blockExpandMutationRelevant=[\s\S]*?(?=  const rememberBlockExpandClick=)/, `
+  const blockExpandMutationRelevant=record=>{
+    const selector='[data-turn-disclosure-button],[aria-modal=true],[role=alertdialog]';
+    const relevant=node=>node?.nodeType===1 && (node.matches(selector)||node.querySelector(selector));
+    if(record.type==='attributes')return record.attributeName==='aria-modal'||record.target.matches(selector);
+    return [...record.addedNodes,...record.removedNodes].some(relevant);
+  };
+`);
+  hook(/    if\(autoExpandBlocks.enabled\)\{\s+const kindGroup=[\s\S]*?(?=    const languageButton=)/,'');
+  hook('      void autoExpandKinds.choose([...language.DEFAULT_AUTO_EXPAND_KINDS]);','');
   hook('const instances=[];', `const instances=[];
     surface.metricsReady=()=>{for(const instance of instances)instance.refreshMetrics();};
     surface.repairStrip=row=>{
@@ -85,6 +103,7 @@ export function buildPulseBundle(version, prefs) {
   // Keep Codex terms and measurement descriptions separate from the upstream dictionaries.
   language = replace(language,'const t=(key,args={})=>',`
     Object.assign(dictionary['zh-CN'],{
+      autoExpandBlocks:'自动展开工作耗时详情',
       session:'对话统计',panelSessionToken:'本次对话用量',panelCache:'本次对话用量与缓存',
       sessionAvg:'对话均速',latestSpeed:'最新速度',peakBasis:'近期估算输出速度的最高值，包含等待工具的时间。',
       peakSpeed:'峰值速度',e2eSpeed:'含等待的均速',e2eShort:'含等待',e2eBasis:'已完成轮次的总输出 Token 数除以总耗时，包含等待首个 Token 的时间。',
@@ -100,6 +119,7 @@ export function buildPulseBundle(version, prefs) {
       contextCompactBtnTitle:'将 /compact 填入输入框，确认后再发送'
     });
     Object.assign(dictionary.en,{
+      autoExpandBlocks:'Auto-expand work details',
       session:'Chat statistics',panelSessionToken:'Chat tokens',panelCache:'Chat tokens and cache',
       sessionAvg:'Chat average',latestSpeed:'Latest speed',peakBasis:'Highest recent estimated output rate, including tool waits.',
       peakSpeed:'Peak speed',e2eSpeed:'Including wait time',e2eShort:'Including wait',e2eBasis:'Output tokens divided by total time for completed turns, including the wait for the first token.',

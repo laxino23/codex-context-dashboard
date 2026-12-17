@@ -30,6 +30,9 @@ test('quick tools and weekly colors survive restart independently of the four st
   assert.deepEqual(store.set({quickOrder:['git','git','usage','next'],quickHidden:['test']}),prefs);
   assert.deepEqual(store.set({quickOrder:['git'],quickHidden:['git','git']}),prefs);
   assert.deepEqual(store.set({quickHidden:prefs.quickOrder}).barHidden,['speed']);
+  assert.equal(store.set({autoExpandBlocks:'true'}).autoExpandBlocks,undefined);
+  store.set({autoExpandBlocks:true});
+  assert.equal(new PrefsStore(file).get().autoExpandBlocks,true);
 });
 
 const chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -154,6 +157,24 @@ for (const language of ['zh-CN','en']) {
         q.querySelector('#insights .dismiss').click();
         click('#pulse-settings-toggle');
         check(!api.status().canReload,'defer during settings');
+        const summary=document.createElement('div');
+        summary.innerHTML='<div data-turn-summary-slot="true" data-turn-section="disclosure">'+
+          '<button data-turn-disclosure-button aria-expanded="false">Worked for</button>'+
+          '<button aria-expanded="false">Other</button></div>';
+        main.append(summary);
+        const details=summary.querySelector('button');
+        summary.onclick=e=>e.target.ariaExpanded=String(e.target.ariaExpanded!=='true');
+        const scan=()=>new Promise(r=>setTimeout(r,180));
+        await scan();
+        check(details.ariaExpanded==='false','opt-in expansion');
+        click('[data-auto-expand-blocks-choice=true]');
+        await scan();
+        check(details.ariaExpanded==='true'&&details.nextElementSibling.ariaExpanded==='false','only work details');
+        check(!s.querySelector('[data-auto-expand-kind]'),'no AGY-only categories');
+        details.click();
+        await scan();
+        check(details.ariaExpanded==='false','respect manual collapse');
+        summary.remove();
         const names=[...s.querySelectorAll('.quick-settings .bar-color-label')].map(e=>e.textContent).join();
         check(names===(zh?'代码,用量,更新,下一步,优化提示词,指令':'Code,Usage,Update,Next,Optimize prompt,Prompts'),'localized settings');
         check(s.querySelector('#pulse-settings-body').scrollWidth<=s.querySelector('#pulse-settings-body').clientWidth,'settings width');

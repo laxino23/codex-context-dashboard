@@ -19,7 +19,7 @@ test('installed AGY renderer provides four cards, matched reports, and never sub
 });
 
 test('one reported Codex window stays weekly in upstream quota presentation', () => {
-  const language = createRequire(import.meta.url)('../vendor/agy-1.0.33/i18n.cjs')('zh-CN');
+  const language = createRequire(import.meta.url)('../vendor/agy-1.0.34/i18n.cjs')('zh-CN');
   const groups = mapQuotaGroups({limitId:'codex', primary:{windowMinutes:10080, remainingPercent:73}});
   assert.deepEqual(language.quotaWindows(groups[0]),['weekly']);
   assert.equal(language.quotaGroupLabel(groups[0]),'Codex');

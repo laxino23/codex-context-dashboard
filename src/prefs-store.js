@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import createI18n from '../vendor/agy-1.0.33/i18n.cjs';
-import createTheme from '../vendor/agy-1.0.33/theme.cjs';
+import createI18n from '../vendor/agy-1.0.34/i18n.cjs';
+import createTheme from '../vendor/agy-1.0.34/theme.cjs';
 import {extraColors, quickIds} from './composer-settings.js';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -31,6 +31,7 @@ const ALLOWED_KEYS = new Set([
   'quotaDisplay',
   'usageScope',
   'autoRelaunchDebug',
+  'autoExpandBlocks',
   'hostUiLocalization',
   'inlineCacheHit',
   'cacheChipMode',
@@ -53,7 +54,7 @@ const palette = createTheme();
 palette.BAR_COLOR_KEYS.push(...extraColors);
 const booleans = new Set(['barGithub','cacheHitTiers','barVisualStyleGuideDismissed',
   'languageGuideDismissed','usageGuideDismissed','autoRelaunchDebug','hostUiLocalization',
-  'inlineCacheHit','turnFooter']);
+  'inlineCacheHit','turnFooter','autoExpandBlocks']);
 
 function clean(patch) {
   const values = {};

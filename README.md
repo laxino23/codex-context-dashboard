@@ -80,6 +80,8 @@ Choose **Usage** (用量) beside Code. The five sections show the overview, chat
 
 ## Quick controls
 
+**Auto-expand work details** opens the collapsed work summary for Codex turns. It starts off and respects manual collapses. The other Pulse block types are specific to Antigravity.
+
 Open **Settings** from the context card. **Quick tools** lets you recolor, hide or reorder Code, Usage, Update, Next, Optimize prompt and Prompts. Drag a row or use the arrow buttons. These choices are separate from the status bar layout. Both bars share the appearance and button style. **Reset** restores both layouts and their colors.
 
 **Weekly quota** follows the quota color until you choose a separate color. Low quota and high context use retain their warning colors. **Tokens & cache** can show either value or both. The hit rate supports a fixed color or automatic thresholds.
@@ -116,7 +118,7 @@ Speed is an estimate from local token and time records. Completed turn rate divi
 
 ## Attribution
 
-The inline widgets are adapted from `wycocoyu/agy-context-dashboard` v1.0.33. The unmodified modules and MIT notice live in `vendor/agy-1.0.33`. The dashboard applies its labels and links when assembling the renderer.
+The inline widgets are adapted from `wycocoyu/agy-context-dashboard` v1.0.34. The unmodified modules and MIT notice live in `vendor/agy-1.0.34`. The dashboard applies its labels and links when assembling the renderer.
 
 ## Verification
 

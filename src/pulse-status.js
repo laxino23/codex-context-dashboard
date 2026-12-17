@@ -28,7 +28,7 @@ export function verifiedPulse(version, receiptPath=defaultReceipt, directory=plu
 // Only called when Diagnostics is visible. No paths, hashes or AGY sessions
 // are returned to the ChatGPT window. A missing optional AGY install is normal.
 export function pulseStatus(directory=plugin,receipt=defaultReceipt) {
-  const slot='agy-1.0.33';
+  const slot='agy-1.0.34';
   const local=slot.slice(4);
   let agy;
   try {
