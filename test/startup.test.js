@@ -25,6 +25,13 @@ test('login, cold starts and restart limits on macOS', {skip:process.platform!==
     assert.fail('Timed out: '+condition+'\n'+read('events')+read('errors'));
   };
   const events=name=>read('events').split('\n').filter(line=>line===name).length;
+  const markReady=(pid,date=new Date())=>{
+    const stamp=date.toISOString();
+    const dir='Library/Logs/'+bundle+'/'+stamp.slice(0,10).replaceAll('-','/');
+    fs.mkdirSync(file(dir),{recursive:true});
+    write(`${dir}/codex-desktop-fixture-${pid.trim()}-t0-i1-173031-0.log`,
+      `${stamp} info [startup] [3.584] Host startup critical-path phases completed startupElapsedMs=3752\n`);
+  };
   let agent;
   const stopAgent=async()=>{
     if (agent && agent.exitCode==null && agent.signalCode==null) {
@@ -78,7 +85,10 @@ test('login, cold starts and restart limits on macOS', {skip:process.platform!==
     .replace('/Contents/MacOS/ChatGPT','/Contents/MacOS/Desktop')
     .replace('FileManager.default.homeDirectoryForCurrentUser',`URL(fileURLWithPath: "${root}")`)
     .replace('Applications/Codex Dashboard.app/Contents/Resources/launch-codex-dashboard.command','helper')
-    .replace('Library/Application Support/Codex Dashboard/startup.json','startup.json');
+    .replace('Library/Application Support/Codex Dashboard/startup.json','startup.json')
+    // Simulate LaunchServices retaining the previous app after its PID is gone.
+    .replace('guard running().allSatisfy', 'let stale = exited.map { [$0] } ?? []; guard (running() + stale).allSatisfy');
+  assert.ok(source.includes('running() + stale'));
   assert.doesNotMatch(source,/com\.openai|ChatGPT\.app|Codex Dashboard\.app|homeDirectoryForCurrentUser/);
   write('startup.swift',source);
   run('/usr/bin/swiftc','startup.swift','-o','Startup');
@@ -94,6 +104,7 @@ test('login, cold starts and restart limits on macOS', {skip:process.platform!==
   write('status','Service ready, ChatGPT started without the dashboard, restart required.');
   run('/usr/bin/open','-g','-a',app,'--args','--remote-debugging-port=9222');
   await wait(alive);
+  markReady(read('pid'));
   await sleep(2400);
   assert.equal(events('--dock'),1,'an existing flag must prevent quit even with a late listener');
   assert.ok(alive());
@@ -101,6 +112,7 @@ test('login, cold starts and restart limits on macOS', {skip:process.platform!==
   const checks=events('--check');
   run('/usr/bin/open','-g','-a',app);
   await wait(()=>events('--check')>checks);
+  markReady(read('pid'));
   write('status','Dashboard mounted.');
   await sleep(8000);
   assert.equal(events('--dock'),1,'a single missing-port observation is insufficient');
@@ -113,8 +125,21 @@ test('login, cold starts and restart limits on macOS', {skip:process.platform!==
   await close();
   run('/usr/bin/open','-g','-a',app);
   await wait(alive);
+  const slow=read('pid');
+  await sleep(8200);
+  markReady(slow);
+  await sleep(1000);
+  assert.ok(alive() && read('pid')===slow,'a late startup event cannot authorize a delayed quit');
+  await close();
+  run('/usr/bin/open','-g','-a',app);
+  await wait(alive);
   const first=read('pid');
+  markReady(first,new Date(Date.now()-30000));
+  await sleep(3200);
+  assert.ok(alive() && read('pid')===first,'AppKit ready and a stale log must not interrupt bootstrap');
+  markReady(first);
   await wait(()=>events('--dock')===2 && alive() && read('pid')!==first);
+  markReady(read('pid'));
   await sleep(2500);
   assert.equal(events('--dock'),2,'a failed reattachment must not cause a restart loop');
   assert.ok(alive());
