@@ -21,6 +21,10 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     }
   }
   function identity(el) {
+    // A Dot room can expose a UUID shaped like a local thread. Keep its
+    // draft identity private to this renderer, including during navigation.
+    const dot = el?.closest('[data-dot-composer]');
+    if (dot) return {thread:'dot:'+dot.dataset.dotComposer,projectId:null,turn:null};
     let fiber=currentFiber(el);
     let thread, turn, project, hostId;
     for (let depth = 0; fiber && depth < 55; depth++, fiber = fiber.return) {
@@ -58,6 +62,9 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     [data-codex-question-row] > :first-child {flex:1 1 310px;min-width:0}
     [data-codex-question-row] > :first-child:is(:empty,:has(> [data-empty])) {display:none}
     [data-codex-question-row] > [data-ag-pulse-bar] {flex-basis:360px!important}
+    [data-codex-dot-row] {display:flex;align-items:center;gap:6px;min-width:0;padding-bottom:5px}
+    [data-codex-dot-row] > :first-child {flex:1 1 0;min-width:0;order:3}
+    [data-codex-dot-row] > [data-ag-pulse-bar] {flex:0 0 min(174px,48%)!important;justify-content:flex-start!important}
     [data-codex-pulse-row][data-narrow] [data-codex-model-wrapper] {flex:0 1 auto!important;max-width:28%}
     [data-codex-pulse-row][data-narrow] [data-composer-navigation-target=reasoning] {max-width:100%;overflow:hidden}
     [data-codex-report] {width:100%; min-width:0}
@@ -112,6 +119,10 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     :host([data-pulse-theme=dark][data-codex-theme=light]) .bar,
     :host([data-pulse-theme=light][data-codex-theme=dark]) .bar {background:var(--pulse-background)!important}
     :host .bar{flex:none!important;width:max-content!important;max-width:none!important;white-space:nowrap}
+    :host([data-codex-dot]) .bar > :not([data-card=quota]) {display:none!important}
+    :host([data-codex-dot]) #quota-text::before {content:"Codex";font-weight:600;margin-right:2px}
+    :host([data-codex-dot].icons-only) .bar [data-card=quota] {flex-basis:auto;width:auto;gap:3px}
+    :host([data-codex-dot].icons-only) .bar [data-card=quota]::before {content:"Codex";font-size:11px}
     :host([data-codex-density=snug]) .bar{padding-inline:2px!important}
     :host([data-codex-density=snug]) .bar .chip{padding-inline:3px!important;gap:3px!important;font-size:10.8px!important}
     :host([data-codex-density=snug]) .bar .chip::after{margin-inline:2px!important}
@@ -156,33 +167,35 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
   function mark(el, key, value) {
     if (el && el.getAttribute(key) !== value) el.setAttribute(key, value);
   }
-  const questionRows = new Map();
+  const auxiliaryRows = new Map();
   function findComposers() {
     const results = [];
     for (const box of document.querySelectorAll('[class*="ComposerLayoutRoot"]')) {
       if (box.clientWidth < 120 || box.closest('[hidden],[inert],[data-composer-appearance="discussion"]')) continue;
       const editor = box.querySelector('.ProseMirror,[contenteditable=true],textarea');
-      const branch = box.querySelector('[data-composer-leading-controls]');
-      const trailing = box.querySelector('[data-composer-trailing-controls]');
-      if (!branch || !trailing || !editor || !editor.getClientRects().length) continue;
-      const row = branch.parentElement;
-      if (row !== trailing.parentElement) continue;
-      // The question footer is a grid shared with the editor. Keep its three
-      // native cells intact and give the renderer a separate inline anchor.
-      if (box.parentElement.matches('[data-question-open],.composer-question-open')) {
-        let toolsRow = questionRows.get(box);
+      if (!editor || !editor.getClientRects().length) continue;
+      const dot = !!box.closest('[data-dot-composer]');
+      // Both grids share their native footer with the editor. Mount above it.
+      if (dot || box.parentElement.matches('[data-question-open],.composer-question-open')) {
+        let toolsRow = auxiliaryRows.get(box);
         if (!toolsRow) {
           toolsRow = document.createElement('div');
-          toolsRow.dataset.codexQuestionRow = '';
           toolsRow.dataset.codexPulseRow = '';
           toolsRow.append(document.createElement('div'));
-          questionRows.set(box,toolsRow);
+          auxiliaryRows.set(box,toolsRow);
         }
+        toolsRow.toggleAttribute('data-codex-dot-row',dot);
+        toolsRow.toggleAttribute('data-codex-question-row',!dot);
         if (toolsRow.nextElementSibling !== box) box.before(toolsRow);
         const slot = toolsRow.firstElementChild;
-        results.push({ box, row:toolsRow, branch:slot, quickSlot:slot, model:null, editor, kind:'ide' });
+        results.push({ box, row:toolsRow, branch:slot, quickSlot:slot, model:null, editor, dot, kind:'ide' });
         continue;
       }
+      const branch = box.querySelector('[data-composer-leading-controls]');
+      const trailing = box.querySelector('[data-composer-trailing-controls]');
+      if (!branch || !trailing) continue;
+      const row = branch.parentElement;
+      if (row !== trailing.parentElement) continue;
       if (getComputedStyle(row).display !== 'flex') continue;
       const model = trailing.querySelector('[data-selected-reasoning-effort],[data-composer-navigation-target=reasoning]');
       let wrap = model;
@@ -195,11 +208,11 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
       results.push({ box, row, branch, model, editor, kind:'ide' });
     }
     // Move both bars in the same layout pass, before removing the old row.
-    if (questionRows.has(results[0]?.box)) quick.place(results[0]);
-    for (const [box,row] of questionRows) {
+    if (auxiliaryRows.has(results[0]?.box)) quick.place(results[0]);
+    for (const [box,row] of auxiliaryRows) {
       if (results.some(found=>found.row===row)) continue;
       row.remove();
-      questionRows.delete(box);
+      auxiliaryRows.delete(box);
     }
     return results;
   }
@@ -216,6 +229,8 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
       root.append(s);
     }
     mark(node, 'data-codex-theme', theme());
+    node.toggleAttribute('data-codex-dot',!!found.dot);
+    if (found.dot) minimal=false;
     const width = node.clientWidth;
     const bar = root.querySelector('.bar');
     const snug = width < 485;
@@ -223,7 +238,7 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     node.classList.toggle('minimal', minimal);
     node.classList.remove('minimal-empty','minimal-icon');
     // Measure once per width or text change. Never scale popovers or native controls.
-    const key = [width, bar.textContent, minimal, node.dataset.visualStyle, node.dataset.cacheChipMode,
+    const key = [width, bar.textContent, minimal, found.dot, node.dataset.visualStyle, node.dataset.cacheChipMode,
       ...Array.from(bar.querySelectorAll('.chip:not([hidden])'),chip=>chip.dataset.card)].join('|');
     if (node._codexSize !== key) {
       node._codexSize = key;
@@ -304,7 +319,9 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     },
     // Leave command submission to the user and never replace an existing draft.
     compactChat: async () => {
-      const editor = findComposers()[0]?.editor;
+      const found = findComposers()[0];
+      if (found?.dot) return {ok:false};
+      const editor = found?.editor;
       if (editor && editor === document.activeElement && !editor.textContent.trim() && !editor.querySelector('img,[data-attachment]')) {
         document.execCommand('insertText',false,'/compact');
       }
@@ -345,7 +362,8 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     const side=quick.mount(found,theme(),snapshot?.local,mounted);
     const canReload = mounted && quick.canReload() &&
       !row.querySelector('[data-ag-pulse-bar]')?.shadowRoot?.querySelector('#pulse-settings-dialog[data-open]');
-    const result = { canReload, updateNotice:quick.updateNotice(canReload), insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), ...quick.nextPackets(mounted), optimize:quick.optimizer.packet(mounted), side, parked:mounted ? quick.parked() : [], version, mounted, thread:conversationId(found), projectId:found?.projectId, refresh, changes };
+    const thread = found?.dot ? null : conversationId(found);
+    const result = { canReload, updateNotice:quick.updateNotice(canReload), insights:quick.query(), language:prefs.language.startsWith('zh')?'zh-CN':'en', action:quick.takeAction(), ...quick.nextPackets(mounted), optimize:quick.optimizer.packet(mounted), side, parked:mounted ? quick.parked() : [], version, mounted, thread, projectId:found?.projectId, refresh, changes };
     refresh = false;
     changes = {};
     return result;
@@ -354,8 +372,8 @@ export function installDesktop(version, factories, setMarkup, initialPrefs) {
     window.removeEventListener('message',event);
     window.__agPulseDispose?.();
     quick.dispose();
-    for (const row of questionRows.values()) row.remove();
-    questionRows.clear();
+    for (const row of auxiliaryRows.values()) row.remove();
+    auxiliaryRows.clear();
     style.remove();
     for (const el of document.querySelectorAll('[data-codex-report]')) el.remove();
     for (const el of document.querySelectorAll('[data-codex-pulse-row]')) {

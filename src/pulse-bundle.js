@@ -57,6 +57,12 @@ export function buildPulseBundle(version, prefs) {
   hook("    for(const el of document.querySelectorAll('[data-ag-pulse-turn-footer]'))el.remove();",
     "    for(const el of document.querySelectorAll('[data-codex-report]'))el.remove();");
   hook('function fit(){', 'function fit(){if(composer && node && !parked) return surface.fit(composer,node,stripMode.mode==="minimal");');
+  // Dot has account limits, but no verified local session telemetry. Keep
+  // the language picker and settings footer on the one available card.
+  hook('if(isRemoteFallback())return new Set(', 'if(composer?.dot||isRemoteFallback())return new Set(');
+  hook('barGithub.enabled,remoteFallback]);','barGithub.enabled,remoteFallback,composer?.dot]);');
+  hook(/attribute\(chipEl,'title',tip\);attribute\(chipEl,'aria-label',tip\);/g,
+    "const label=composer?.dot?'Codex · '+tip:tip;attribute(chipEl,'title',label);attribute(chipEl,'aria-label',label);");
   hook(/    const toolbars=Array.from\(document.querySelectorAll\('\[data-testid="cascade-system-message-toolbar"\]'\)\);[\s\S]*?(?=\n    if\(turnPopAnchor&&!turnPopAnchor.isConnected\))/, `
     surface.reports(composer,turns,(slot,turn)=>upsertTurnFooter(slot,formatTurnFooter(turn),turn));
 `);

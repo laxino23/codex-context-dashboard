@@ -109,6 +109,25 @@ nav [aria-busy=true] path{display:none}
 :host([data-style=classic]) :is(#next,.optimize-group):not(:hover){background:transparent}
 :host([data-contrast]:not([data-home])) nav{background:var(--bg);padding:2px 4px;margin-bottom:4px;border-radius:9px}
 nav [data-split]{margin-inline-start:auto}
+:host([data-dot]) nav{justify-content:flex-end;gap:3px;padding:0;height:26px;margin:0}
+:host([data-dot]) nav button{padding-inline:5px}
+:host([data-dot]) #settings b{display:none}
+@container (min-width:220px){
+  :host([data-dot][lang=zh-CN]) nav:has(#update[hidden]) #optimize b{display:block}
+}
+@container (min-width:270px){
+  :host([data-dot][lang=zh-CN]) nav:has(#update[hidden]) :is(#usage,#prompts) b,
+  :host([data-dot][lang=en]) nav:has(#update[hidden]) #optimize b{display:block}
+}
+@container (min-width:335px){
+  :host([data-dot][lang=en]) nav:has(#update[hidden]) :is(#usage,#prompts) b{display:block}
+}
+@container (max-width:158px){
+  :host([data-dot]) nav{gap:1px}
+  :host([data-dot]) nav button{padding-inline:3px}
+  :host([data-dot]) #undo-optimize:disabled,
+  :host([data-dot]) .optimize-group:has(#undo-optimize:disabled)::before{display:none}
+}
 :host([data-home]){flex:1 1 340px;min-width:0}
 :host([data-home][data-empty]){flex:0 0 0}
 :host([data-home]) nav{height:30px;padding:0 1px;gap:2px}

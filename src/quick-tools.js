@@ -35,6 +35,7 @@ export function quickTools({editorView,promptEditor,promptIssue,homeMenus,insigh
     optimize:'<path d="m3 17 11-11 4 4L7 21H3v-4Zm8-8 4 4M5 2v6M2 5h6m11 9v6m-3-3h6"/>',
     next:'<path d="M3 5v5a4 4 0 0 0 4 4h13m-6-6 6 6-6 6"/>',
     bars:'<path d="M4 20V10m8 10V4m8 16v-6" stroke-width="3.5"/>',
+    settings:'<path d="M10 2h4l.6 2.5 2.4 1.4 2.5-.7 2 3.5-1.9 1.8v3l1.9 1.8-2 3.5-2.5-.7-2.4 1.4L14 22h-4l-.6-2.5L7 18.1l-2.5.7-2-3.5 1.9-1.8v-3L2.5 8.7l2-3.5 2.5.7 2.4-1.4Z"/><circle cx="12" cy="12" r="3.5"/>',
     down:'<path d="m7 10 5 5 5-5"/>',left:'<path d="m15 5-7 7 7 7"/>',
   };
   const icon=(el,id)=>markup(add(el,'span'),'<svg viewBox="0 0 24 24">'+icons[id]+'</svg>');
@@ -66,6 +67,13 @@ export function quickTools({editorView,promptEditor,promptIssue,homeMenus,insigh
   icon(undo,'undo');
   const prompts=toolButton('prompts','star');
   icon(prompts,'down');
+  const settings=toolButton('settings','settings');
+  settings.remove();
+  settings.setAttribute('aria-haspopup','dialog');
+  settings.onclick=()=>{
+    closeMenu();
+    strip?.shadowRoot?.getElementById('pulse-settings-toggle')?.click();
+  };
   const panel=(id,cls='panel')=>{
     const el=add(root,'section','',cls);
     el.id=id;
@@ -414,6 +422,12 @@ export function quickTools({editorView,promptEditor,promptIssue,homeMenus,insigh
     if (opened(menu)) return closeMenu();
     repositories.close();hide(tip);
     const data=promptsFor(thread,repo);
+    if (current.dot) {
+      // Only offer draft edits. Handoffs, side chats and copy rely on Codex.
+      data.pinned=[];
+      data.groups=data.groups.map(([title,tone,items])=>[title,tone,
+        items.filter(([tag])=>!['COPY','SYNC'].includes(tag))]);
+    }
     menu.replaceChildren();
     add(menu,'header',tr('快捷指令','Quick prompts')).style.color='var(--gold)';
     data.pinned.forEach((entry,i)=>{
@@ -421,7 +435,7 @@ export function quickTools({editorView,promptEditor,promptIssue,homeMenus,insigh
         hide(sub);activeGroup?.classList.remove('selected');activeGroup=null;
       };
     });
-    add(menu,'hr');
+    if (data.pinned.length) add(menu,'hr');
     for (const group of data.groups) {
       const [title,tone,items]=group;
       const btn=add(menu,'button','','group');
@@ -435,7 +449,7 @@ export function quickTools({editorView,promptEditor,promptIssue,homeMenus,insigh
   };
   const repositories=repoMenu({git,branch,icon,add,panel,show,hide,opened,tint,position,notify,closeMenu,stage,tr,commands:promptsFor,
     getScope:()=>scope,getThread:()=>conversationId(current)===thread?thread:null});
-  const dashboard=insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu});
+  const dashboard=insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu,isDot:()=>current?.dot});
   const events=new AbortController();
   const optimizer=promptEditor({button:optimize,undo,panel,add,tr,show,hide,opened,position,notify,closeMenu,
     current:()=>current,identity,editorView,promptIssue,isPreview,signal:events.signal});
@@ -469,6 +483,8 @@ export function quickTools({editorView,promptEditor,promptIssue,homeMenus,insigh
     closeMenu();hide(tip);
     menu.replaceChildren();sub.replaceChildren();
     prompts.title=tr('快捷指令','Quick prompts');
+    settings.title=tr('仪表盘设置','Dashboard settings');
+    settings.setAttribute('aria-label',settings.title);
     prompts.querySelector('b').textContent=tr('指令','Prompts');
     prompts.setAttribute('aria-label',prompts.title);
     renderSideLabels();
@@ -515,34 +531,39 @@ export function quickTools({editorView,promptEditor,promptIssue,homeMenus,insigh
   const appearance=new MutationObserver(syncAppearance);
   function syncTools() {
     const {quickOrder,quickHidden}=getTools();
-    const key=JSON.stringify([quickOrder,quickHidden,isPreview(),updateReady]);
+    const dot=!!current?.dot;
+    const key=JSON.stringify([quickOrder,quickHidden,isPreview(),updateReady,dot]);
     if (key===lastTools) return;
     lastTools=key;
     const visible=[];
     for (const id of quickOrder) {
       const button=root.getElementById(id);
-      button.hidden=quickHidden.includes(id) || (button===update && !updateReady) || (isPreview() && (button===usage || button===optimize || button===nextButton || button===update));
+      button.hidden=quickHidden.includes(id) || (dot && (button===git || button===nextButton)) ||
+        (button===update && !updateReady) || (isPreview() && (button===usage || button===optimize || button===nextButton || button===update));
       const item=button===optimize ? optimizeGroup : button;
       item.hidden=button.hidden;
       item.removeAttribute('data-split');
       nav.append(item);
       if (!item.hidden) visible.push(item);
     }
-    if (visible.length>1) {
+    if (dot) nav.append(settings);
+    else settings.remove();
+    if (visible.length>1 && !dot) {
       let split=Math.ceil(visible.length/2);
       if (visible[split-1]===nextButton && visible[split]===optimizeGroup) split--;
       if (visible[split]===nextButton && visible[split-1]===update) split--;
       if (split) visible[split].dataset.split='';
     }
-    host.toggleAttribute('data-empty',!visible.length);
-    if (nextButton.hidden) drafts.clear();
+    host.toggleAttribute('data-empty',!visible.length && !dot);
+    if (quickHidden.includes('next') || isPreview()) drafts.clear();
     if (optimize.hidden) optimizer.reset();
     if (prompts.hidden || git.hidden) closeMenu();
     if (usage.hidden) dashboard.close();
   }
   function place(found,footer) {
     if (!found || current?.box!==found.box || conversationId(found)!==thread) return;
-    host.toggleAttribute('data-question',!!found.quickSlot);
+    host.toggleAttribute('data-question',!!found.quickSlot && !found.dot);
+    host.toggleAttribute('data-dot',!!found.dot);
     const slot=found.quickSlot || footer;
     const parent=slot || found.box.parentElement;
     const before=slot ? null : found.box;
@@ -558,7 +579,9 @@ export function quickTools({editorView,promptEditor,promptIssue,homeMenus,insigh
       dashboard.close();
       host.remove();
     }
+    const changedSurface=!!current?.dot!==!!found?.dot;
     current=found;thread=id;
+    if (changedSurface) dashboard.localize();
     const bar=found?.row.querySelector(':scope > [data-ag-pulse-bar]');
     if (bar!==strip) {
       appearance.disconnect();

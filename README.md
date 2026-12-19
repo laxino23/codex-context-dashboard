@@ -68,6 +68,12 @@ The dashboard checks the active composer row and its inner bar. Three consecutiv
 - Hover over the rate, token and cache, quota, or context chip. The context card contains display settings. The compact control only stages /compact in an empty, idle composer. Review and send it yourself.
 - Completed assistant turns have reports above their action buttons. Hover for detail. No report is created for a user message, a cancelled turn, or a reply without a matching completed turn ID.
 
+### Dot
+
+In the main desktop window, Dot shows a single row above its native composer. The quota ring shows the signed-in **Codex** account limits. **Usage** opens local Codex statistics across accounts. Neither measures the cost of the current Dot conversation. The desktop messages inspected for this integration provided no verified context size, token counts or generation timings, so Dot omits those figures.
+
+Use **Optimize prompt** to preview a rewrite, **Prompts** to edit a draft, and the gear to open shared dashboard settings. On narrow panes the tools collapse to icons. Switching Dot rooms discards pending rewrites and undo history. Dot keeps room identifiers in the renderer and leaves project actions, Next, handoffs and side chats to Codex.
+
 ## Usage and diagnostics
 
 Choose **Usage** (用量) beside Code. The five sections show the overview, chats, requests, models and diagnostics. **Layout** switches between tabs and a scrollable view. Multiple sections can stay open. The layout and open sections persist across launches. The original cache card still opens its historical charts.

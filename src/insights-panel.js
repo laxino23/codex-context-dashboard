@@ -1,5 +1,5 @@
 // Serialized into the composer. Only render numeric telemetry and plain text.
-export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) {
+export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu,isDot}) {
   const dialog = add(root,'dialog');
   dialog.id='insights';
   dialog.setAttribute('aria-labelledby','insights-title');
@@ -39,7 +39,7 @@ export function insightsPanel({root,usage,add,tr,prefs,save,version,closeMenu}) 
     void save({usageLayout:layout,usageExpanded:[...expanded]});
   }
   function localize() {
-    usage.title=tr('用量与诊断','Usage and diagnostics');
+    usage.title=isDot?.() ? tr('本机 Codex 用量与诊断','Local Codex usage and diagnostics') : tr('用量与诊断','Usage and diagnostics');
     usage.setAttribute('aria-label',usage.title);
     usage.querySelector('b').textContent=tr('用量','Usage');
     title.textContent=usage.title;
